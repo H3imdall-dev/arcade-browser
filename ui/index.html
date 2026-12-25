@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arcade Browser</title>
+<link rel="stylesheet" href="app.css">
+<script src="qrcode.js" defer></script>
+<script src="chains.js" defer></script>
+<script src="holdings.js" defer></script>
+<script src="app.js" defer></script>
+<script src="messages.js" defer></script>
+<script src="info.js" defer></script>
+<script src="history.js" defer></script>
+</head>
+<body>
+<div id="frame">
+  <div id="strip">
+    <img id="logo" src="logo.png" alt="" title="Arcade Browser">
+    <div id="tabs"></div>
+    <button id="newtab" class="icon" title="New tab (Ctrl+T)">＋</button>
+    <div id="dragspace"></div>
+    <div id="winctl"><button id="wmin" title="Minimise">&#xE921;</button><button id="wmax" title="Maximise">&#xE922;</button><button id="wclose" title="Close">&#xE8BB;</button></div>
+  </div>
+  <div id="bar">
+    <button id="back" class="icon" title="Back (Alt+Left)">←</button>
+    <button id="fwd" class="icon" title="Forward (Alt+Right)">→</button>
+    <button id="reload" class="icon" title="Reload (F5)">↻</button>
+    <button id="home" class="icon" title="Home">⌂</button>
+    <div id="mode" title="Web2: the internet. Web3: chains through the Arcade mesh.">
+      <button data-m="web2" class="on">Web2</button><button data-m="web3">Web3</button>
+    </div>
+    <div id="chainbox" hidden>
+      <button id="chainbtn" title="The chain you browse"><span id="chainsym"></span><span id="chainname">Dogecoin</span>▾</button>
+    </div>
+    <form id="addr">
+      <span id="lock" title=""></span>
+      <input id="url" spellcheck="false" autocomplete="off" placeholder="Search or type an address">
+    </form>
+    <button id="newer" hidden title="This page was shown from the cache: the mesh has a newer version">↻ Newer version</button>
+    <button id="star" class="icon" title="Add to favourites (Ctrl+D)">☆</button>
+    <button id="meshdot" class="icon" title="Mesh"><span class="dot"></span></button>
+    <button id="walletbtn" title="Wallet"><span id="walletlabel">Wallet</span></button>
+    <button id="menubtn" class="icon" title="Menu">≡</button>
+  </div>
+  <div id="favbar"></div>
+</div>
+
+<div id="page">
+  <div id="start" hidden>
+    <div class="logo"><img src="logo.png" alt="">Arcade <b>Browser</b></div>
+    <form id="startform"><input id="startq" placeholder="Search the web, or type an address, a name like heimdall.doge, a txid…" spellcheck="false"></form>
+    <div class="quick">
+      <button data-go="web3home">Explore Web3</button>
+      <button data-go="inscribe">Inscribe</button>
+      <button data-go="store">App Store</button>
+      <button data-go="wallet">Wallet</button>
+    </div>
+    <h3>Favourites</h3>
+    <div id="tiles"></div>
+  </div>
+</div>
+
+<aside id="side" hidden>
+  <button id="sideclose" class="icon" title="Close the sidebar">✕</button>
+  <div id="sheets"></div>
+  <div id="sidebody"></div>
+</aside>
+
+<div id="menu" class="pop" hidden></div>
+<div id="tabmenu" class="pop" hidden></div>
+<div id="fsnote" class="pop fsnote" hidden></div>
+<div id="paneglow" hidden></div>
+<div id="splitbar" hidden title="Drag to size the two pages"></div>
+<div id="devbar" hidden><span class="lab" title="Drag to size">Developer tools</span><span class="grow"></span><button data-dev="pop" title="Into a window of its own">⇱ Pop out</button><button data-dev="close" title="Close (F12)">✕</button></div>
+<div id="chains" class="pop" hidden></div>
+<div id="pick" class="pop" hidden></div>
+<div id="suggest" class="pop suggest" hidden></div>
+<div id="findbar" hidden><input id="findq" placeholder="Find in page"><button id="findprev" class="icon">↑</button><button id="findnext" class="icon">↓</button><button id="findclose" class="icon">✕</button></div>
+<div id="toast" hidden></div>
+</body>
+</html>

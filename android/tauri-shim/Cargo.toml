@@ -1,0 +1,13 @@
+# What the browser's engine uses of Tauri, for the phone app: there the windows are Android's own (android/app), and this
+# stands between the two. The desktop browser is built with the real Tauri.
+[package]
+name = "tauri"
+version = "2.0.0"
+edition = "2021"
+
+[dependencies]
+http = "1"
+url = "2"
+serde = "1"
+serde_json = "1"
+tauri-shim-macros = { path = "macros" }

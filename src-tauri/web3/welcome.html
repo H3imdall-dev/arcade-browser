@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to Arcade Browser</title>
+<link rel="stylesheet" href="/_static/welcome.css">
+<link rel="stylesheet" href="/_static/theme.css" id="theme">
+<link rel="icon" href="/_static/logo.png">
+<script src="/_static/chains.js" defer></script>
+<script src="/_static/welcome.js" defer></script>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="logo"><img src="/_static/logo.png" alt=""></div>
+    <div>
+      <h1>Welcome to <b>Arcade Browser</b></h1>
+      <p class="lead">One browser for the everyday web and for the chains: Dogecoin, Pepecoin, Litecoin, DigiByte, ARCADE and more, through the Arcade mesh, with your wallet built in.</p>
+    </div>
+  </div>
+  <div class="status" id="status">
+    <div class="st" id="st-mesh"><span class="led"></span><div><div class="k">Mesh</div><div class="v">Checking…</div></div></div>
+    <div class="st" id="st-wallet"><span class="led"></span><div><div class="k">Wallet</div><div class="v">Checking…</div></div></div>
+    <div class="st" id="st-name"><span class="led"></span><div><div class="k">Your @name</div><div class="v">Checking…</div></div></div>
+  </div>
+  <div class="searchrow">
+    <input id="find" type="search" placeholder="Search this guide: wallet, @name, inscribe, shortcuts…" autocomplete="off" spellcheck="false">
+    <label class="keep"><input type="checkbox" id="keep" checked> Show this welcome tab when the browser opens</label>
+  </div>
+</header>
+
+<div class="wrap">
+<nav class="toc" id="toc">
+  <a href="#start">Get started</a>
+  <a href="#tour">The browser</a>
+  <a href="#web2">Web2 browsing</a>
+  <a href="#web3">Web3 browsing</a>
+  <a href="#bar">What to type</a>
+  <a href="#wallet">Your wallet</a>
+  <a href="#name">Your @name</a>
+  <a href="#inscribe">Inscribing</a>
+  <a href="#sites">Websites &amp; your wallet</a>
+  <a href="#mesh">The mesh</a>
+  <a href="#support">Support the mesh</a>
+  <a href="#safety">Safety &amp; privacy</a>
+  <a href="#keys">Shortcuts</a>
+  <a href="#faq">Questions</a>
+  <a href="#dev">For site builders</a>
+</nav>
+
+<main id="main">
+
+<section id="start" data-k="start checklist steps setup begin first profile">
+  <h2>Get started in five steps</h2>
+  <p class="dim">Each step ticks itself off when it's done. Click a step's button to do it now.</p>
+  <ol class="steps">
+    <li id="s-mesh"><span class="tick"></span><div><b>Link to the Arcade mesh</b><p>Happens by itself: the browser links to arcades on the internet (or to the Arcade on this computer, if you turn that on). The dot by the wallet button turns green when it's linked.</p></div><button data-ui="settings">Mesh settings</button></li>
+    <li id="s-wallet"><span class="tick"></span><div><b>Make or bring a wallet</b><p>Make a new one (12 words to write down), or type the 12 words of your Arcade wallet to use the same addresses.</p></div><button data-ui="wallet" class="pri">Open the wallet</button></li>
+    <li id="s-name"><span class="tick"></span><div><b>Get your @name</b><p>It opens Web3. New here? Send a little ARCADE to your wallet's ARCADE address, then claim a name there: it costs only the network fee.</p></div><button data-ui="wallet">Get my @name</button></li>
+    <li id="s-profile"><span class="tick"></span><div><b>Publish your profile</b><p>Add your display name, a few words about you, a link, and the addresses people can pay you on. Everyone on Arcade can see it, beside your @name. It costs a little ARCADE, shown before you publish.</p></div><button data-ui="profile">Open my profile</button></li>
+    <li id="s-web3"><span class="tick"></span><div><b>Try Web3</b><p>Once you have your @name, open the Web3 explorer: blocks, addresses, inscriptions, tokens, names and the App Store on any chain.</p></div><button data-ui="web3" data-url="/">Open Web3</button></li>
+  </ol>
+</section>
+
+<section id="tour" data-k="tour toolbar buttons tabs address bar star mesh dot menu layout frame">
+  <h2>The browser at a glance</h2>
+  <p class="dim">Click any part of the toolbar below to see what it does.</p>
+  <div class="mock" id="mock">
+    <div class="mtabs"><span class="mtab on" data-tip="tabs">● Welcome</span><span class="mtab" data-tip="tabs">● doge/heimdall.doge</span><span class="mplus" data-tip="newtab">＋</span></div>
+    <div class="mbar">
+      <span class="mb" data-tip="nav">←</span><span class="mb" data-tip="nav">→</span><span class="mb" data-tip="nav">↻</span><span class="mb" data-tip="home">⌂</span>
+      <span class="mmode" data-tip="mode"><i class="w2">Web2</i><i class="w3 on">Web3</i></span>
+      <span class="mchain" data-tip="chain">Ð Dogecoin ▾</span>
+      <span class="maddr" data-tip="addr">🔒 doge/heimdall.doge</span>
+      <span class="mb" data-tip="star">☆</span><span class="mb dotb" data-tip="dot"><i></i></span>
+      <span class="mwallet" data-tip="wallet">@you</span><span class="mb" data-tip="menu">≡</span>
+    </div>
+    <div class="tipbox" id="tipbox"><b>Click a part of the toolbar.</b> Each one is explained here.</div>
+  </div>
+</section>
+
+<section id="web2" data-k="web2 internet websites https private tab favourites bookmarks history downloads save print find zoom">
+  <h2>Browsing the everyday web (Web2)</h2>
+  <div class="cards">
+    <div class="card"><h3>Just like any browser</h3><p>Type a website or a search in the address bar. Pages open over a secure connection: a plain <code>http://</code> address is upgraded to <code>https://</code> for you. The padlock shows the page is secure.</p><button data-ui="web2" data-url="https://example.com">Open a Web2 tab</button></div>
+    <div class="card"><h3>Private tabs</h3><p>A private tab keeps no history, cookies or storage once it's closed. Use one for anything you don't want remembered. <kbd>Ctrl+Shift+N</kbd></p><button data-ui="private">Open a private tab</button></div>
+    <div class="card"><h3>Favourites</h3><p>Press ☆ or <kbd>Ctrl+D</kbd> to keep a page. They show on the favourites bar under the address bar (<kbd>Ctrl+Shift+B</kbd> shows or hides it) and on the start page.</p><button data-ui="favbar">Show the favourites bar</button></div>
+    <div class="card"><h3>History &amp; downloads</h3><p>Every page you visit (outside private tabs) is in History, <kbd>Ctrl+H</kbd>. Files you download go to your Downloads folder and are listed under Downloads, <kbd>Ctrl+J</kbd>.</p><div class="btns"><button data-ui="history">History</button><button data-ui="downloads">Downloads</button></div></div>
+    <div class="card"><h3>Save, print, find, zoom</h3><p>From the ≡ menu: Save page as (<kbd>Ctrl+S</kbd>), Print (<kbd>Ctrl+P</kbd>), Find in page (<kbd>Ctrl+F</kbd>), and zoom in and out (<kbd>Ctrl +</kbd> / <kbd>Ctrl −</kbd>, <kbd>Ctrl 0</kbd> for actual size).</p><button data-ui="find">Find in this page</button></div>
+    <div class="card"><h3>Starting up</h3><p>The browser opens on this guide, with its homepage, <b>Arcade Web3</b> (also your first favourite), in the tab beside it. Untick <i>Show this welcome tab</i> at the top, and it opens on the homepage, with the tabs you had last time beside it. Private tabs are never kept.</p></div>
+  </div>
+</section>
+
+<section id="web3" data-k="web3 chains explorer blocks address inscriptions tokens names app store toggle gold dogecoin pepecoin">
+  <h2>Browsing the chains (Web3)</h2>
+  <p>Flip the <span class="pill w2">Web2</span> <span class="pill w3">Web3</span> switch on the toolbar. In Web3 the bar turns gold and a chain picker appears: everything you type is looked up on that chain, through the Arcade mesh. Nothing is downloaded to your computer: an arcade answers, and the browser shows it.</p>
+  <div class="cards">
+    <div class="card"><h3>The explorer</h3><p>Web3's home page shows the chain you picked: its latest blocks, inscriptions, tokens and names. Click anything to go deeper: a block, a transaction, an address (with its NFTs, tokens, names and history), an inscription, a token or a @name.</p><button data-ui="web3" data-url="/">Open the explorer</button></div>
+    <div class="card"><h3>Name sites</h3><p>Websites stored on the chains, like <code>doge/heimdall.doge</code>. Type the chain, a slash, then the name (the same name can be on more than one chain) and it opens, served by the mesh. Name-site pages run sandboxed: they can't reach your files, your other tabs or this browser.</p></div>
+    <div class="card"><h3>The App Store</h3><p>Apps published on ARCADE, Pepecoin, Dogecoin and every other chain, in one list. Open one and it runs in its own tab. Type <code>web3://store</code>, or use the button.</p><button data-ui="web3" data-url="/_/store">Open the App Store</button></div>
+    <div class="card"><h3>Themes</h3><p>Arcade's themes change how this browser looks: its colours, font, corners and icons. In the App Store pick <b>Themes</b> and press <i>Use in browser</i>. Change it or go back under ≡ → Mesh &amp; settings → Look.</p><button data-ui="web3" data-url="/_/store?cat=themes">See the themes</button></div>
+    <div class="card"><h3>Which chain?</h3><p>The chain picker (Ð Dogecoin ▾) sets where an address, txid or block number is looked up. Each tab remembers its own chain. Only chains an arcade serves can be browsed; the picker shows which are live.</p></div>
+  </div>
+</section>
+
+<section id="bar" data-k="address bar type what to type web3 name txid block address @name token search">
+  <h2>What can I type? Try it</h2>
+  <p class="dim">Type something below to see what the address bar would open. In Web2 it's a website or a search; in Web3 the browser works out what you mean.</p>
+  <div class="try">
+    <div class="tryrow">
+      <span class="seg" id="trymode"><button data-m="web2">Web2</button><button data-m="web3" class="on">Web3</button></span>
+      <select id="trychain"><option value="doge">Dogecoin</option><option value="pep">Pepecoin</option><option value="ltc">Litecoin</option><option value="dgb">DigiByte</option><option value="arc">ARCADE</option></select>
+      <input id="tryq" placeholder="e.g. doge/heimdall.doge, @name, 6500000, a txid, $tick…" spellcheck="false" autocomplete="off">
+      <button id="trygo" class="pri" disabled>Open it</button>
+    </div>
+    <div class="tryout" id="tryout">Type above, or pick an example:</div>
+    <div class="examples" id="examples">
+      <button data-ex="doge/heimdall.doge">doge/heimdall.doge</button>
+      <button data-ex="@the_wizard">@the_wizard</button>
+      <button data-ex="6500000">6500000</button>
+      <button data-ex="$dogi">$dogi</button>
+      <button data-ex="#1000">#1000</button>
+      <button data-ex="DDogepartyxxxxxxxxxxxxxxxxxxxW4hjSs">an address</button>
+      <button data-ex="web3://store">web3://store</button>
+      <button data-ex="web3://inscribe">web3://inscribe</button>
+      <button data-ex="arcade://welcome">arcade://welcome</button>
+    </div>
+  </div>
+  <table class="types">
+    <tr><th>You type</th><th>In Web3 it opens</th></tr>
+    <tr><td><code>doge/name.doge</code>, <code>pep/site.pep</code></td><td>that name's website, from that chain (the chain always comes first)</td></tr>
+    <tr><td><code>@name</code></td><td>an Arcade member's profile: their home address and what they hold</td></tr>
+    <tr><td><code>$tick</code></td><td>a token on the chain you picked</td></tr>
+    <tr><td>a number, like <code>6500000</code></td><td>that block</td></tr>
+    <tr><td><code>#1000</code> or an id ending <code>i0</code></td><td>an inscription</td></tr>
+    <tr><td>64 hex characters</td><td>a transaction</td></tr>
+    <tr><td>an address</td><td>its balance, NFTs, tokens, names and history</td></tr>
+    <tr><td><code>web3://store</code></td><td>the App Store</td></tr>
+    <tr><td><code>web3://inscribe</code></td><td>the Inscribe page</td></tr>
+    <tr><td>anything else</td><td>a search on that chain</td></tr>
+  </table>
+</section>
+
+<section id="wallet" data-k="wallet create import 12 words seed recovery password lock unlock balance send receive tokens nfts arcade wallet same addresses">
+  <h2>Your wallet</h2>
+  <p>The wallet lives in the sidebar: click <span class="pill">Wallet</span> on the toolbar. One set of 12 words gives you an address on every chain the browser knows.</p>
+  <div class="cards">
+    <div class="card"><h3>Make a new wallet</h3><ol class="tight"><li>Open the wallet and choose <b>Create</b>.</li><li>Write the 12 words on paper, in order. They are the wallet: anyone with them has your coins, and without them a lost wallet can't be got back.</li><li>Type them back to confirm, and pick a password.</li></ol><button data-ui="wallet" class="pri">Open the wallet</button></div>
+    <div class="card"><h3>Use your Arcade wallet</h3><p>Choose <b>Import</b> and type your Arcade wallet's 12 words: you get <b>the same addresses</b> as in Arcade, and the same @name. If your Arcade wallet uses the "standard" key scheme, tick <i>My wallet uses standard paths</i>.</p></div>
+    <div class="card"><h3>Locked and protected</h3><p>Your words are kept on this computer only, encrypted with your password and with your Windows account. The wallet locks itself after 15 minutes unused; unlocking takes your password.</p></div>
+    <div class="card"><h3>Balances, receive, send</h3><p>The wallet lists each chain with its balance, checked on the mesh when you unlock it and every 5 minutes while it is open; press <b>Refresh</b> to check now. Click a chain to see your address (copy it to receive), your tokens and NFTs, or to send. Coins that carry an inscription are never spent by mistake: arcades hold them back.</p></div>
+  </div>
+  <div class="note warn"><b>Write the words down and keep them offline.</b> Arcade Browser never sends them anywhere, and nobody from Arcade will ever ask for them.</div>
+</section>
+
+<section id="name" data-k="@name handle prove proof member gated inscriptions tokens names claim">
+  <h2>Your @name</h2>
+  <p>Arcades share what's on the chains with people who hold a registered <b>@name</b>, so Web3 opens once you have one. The browser proves yours to the arcade it's linked to by signing with your wallet's key. Nothing is spent, and your key never leaves the browser.</p>
+  <div class="cards">
+    <div class="card"><h3>Already have one?</h3><p>Bring your Arcade wallet's 12 words, type your @name in the wallet and press <i>I already own this name</i>. Once it's checked, the wallet says <i>Proven on the mesh as @you</i>.</p><button data-ui="wallet">Set my @name</button></div>
+    <div class="card"><h3>Don't have one?</h3><p>Make a wallet here, send a little ARCADE to its ARCADE address, type the name you want and press <i>Claim this @name</i>. It costs only the network fee and is ready in a few minutes.</p></div>
+    <div class="card"><h3>Your public profile</h3><p>In the wallet, press <b>Profile</b>: your name, about, link, picture and the addresses on your card, each signed with its own key so anyone can check it is yours.</p><button data-ui="profile">Open my profile</button></div>
+    <div class="card"><h3>Followers</h3><p>In the wallet, press <b>Followers</b>: who you follow, who follows you, a search, and people to follow who run a node or use a browser on the mesh. A follow costs a little ARCADE, shown first.</p><button data-ui="people">Open Followers</button></div>
+    <div class="card"><h3>Messages</h3><p>Private messages and groups with anyone on Arcade, under <b>Messages</b> in the wallet: the same ones Arcade V1 has. They are sealed on your computer, so only the people they are for can read them. Type <b>@</b> in the address bar to find someone you follow.</p><button data-ui="messages">Open Messages</button></div>
+    <div class="card"><h3>Without one</h3><p>The ordinary web and your wallet work. Web3 pages, name sites and apps show how to get your @name first.</p><h3>On the mesh</h3><p>Every arcade shows who is on the mesh: your @name, or <i>New user</i> with this browser's id until you have one. Never your internet address.</p></div>
+  </div>
+</section>
+
+<section id="inscribe" data-k="inscribe inscription inscribing ordinal doginal nft file picture image name claim token drc-20 dune dunes etch mint deploy website app collection library post feed jobs cost fee background tray">
+  <h2>Inscribing</h2>
+  <p>To inscribe is to put something on a chain for good: a picture, a name, a token, even a whole website. The browser does it itself, from your wallet. Press <b>Inscribe</b> on the favourites bar or in the ≡ menu, or type <code>web3://inscribe</code>. You need a wallet, your @name, and a little of the chain's own coin for the fees.</p>
+  <div class="cards">
+    <div class="card"><h3>Files</h3><p>Pictures, text, web pages, music and more, one or many at a time. The page shows the biggest file each chain takes, and tells you when a file is on the chain already.</p><button data-ui="inscribe" data-url="files" class="pri">Inscribe a file</button></div>
+    <div class="card"><h3>Names</h3><p>Claim names such as <code>yourname.doge</code>. Each is checked as you type, and again just before it is sent, so you don't pay for one that is taken.</p><button data-ui="inscribe" data-url="names">Claim a name</button></div>
+    <div class="card"><h3>Tokens</h3><p>Deploy a token of your own, mint one from the list of tokens still open, or make a transfer, on the chains that have tokens.</p><button data-ui="inscribe" data-url="tokens">Tokens</button></div>
+    <div class="card"><h3>Dunes</h3><p>Dogecoin's other kind of token. Pick one from the list of dunes open to mint, or etch your own: the page tells you whether its name is free.</p><button data-ui="inscribe" data-url="dunes">Dunes</button></div>
+    <div class="card"><h3>Websites, apps &amp; libraries</h3><p>Drop in your site's folder and pick a name. The name is claimed if it's free, the files go out, and your site opens under that name. An update costs only what changed.</p><div class="btns"><button data-ui="inscribe" data-url="website">Website or app</button><button data-ui="inscribe" data-url="library">Library</button></div></div>
+    <div class="card"><h3>Collections</h3><p>Add your layers of pictures and see every item before you pay. All the parts share one sheet, which keeps it cheap. Set a price, and people can mint them.</p><button data-ui="inscribe" data-url="collection">Make a collection</button></div>
+    <div class="card"><h3>Posts</h3><p>Read a coin's feed, such as DogeFeed or PepeFeed, then post, reply, like or tip. Posting needs arcades with a coming Arcade update; until then the browser says so and sends nothing.</p><button data-ui="inscribe" data-url="posts">Open the feeds</button></div>
+  </div>
+  <div class="flow">
+    <div class="fstep"><b>1 · Choose</b><span>Pick the chain, then what to put on it. The cost shows as you go.</span></div>
+    <div class="fstep"><b>2 · Approve</b><span>The sheet in the sidebar shows the exact total. Nothing is signed or sent before you press Inscribe.</span></div>
+    <div class="fstep"><b>3 · It goes out</b><span>Signed on this computer and sent through the mesh. You pay the network's fees, and a tiny coin stays with each inscription in your wallet. Only posts cost more: their page says what.</span></div>
+    <div class="fstep"><b>4 · Follow it</b><span><b>Jobs</b> shows each piece until it is in a block. <b>My inscriptions</b> shows what your wallet holds.</span></div>
+  </div>
+  <p>A big file goes out in pieces, over several blocks. Keep the browser running until it has all gone: turn on <b>Run in background</b> in Mesh &amp; settings, and closing the window leaves a small arcade icon by the clock while it carries on. If the browser does close, the job goes on when you open it again.</p>
+  <div class="btns"><button data-ui="inscribe" data-url="jobs">My jobs</button><button data-ui="inscribe" data-url="mine">My inscriptions</button><button data-ui="settings">Run in background</button></div>
+  <div class="note warn"><b>An inscription is public and permanent.</b> It can't be changed or taken down, so check it first. To practise, pick a testnet: its coins are worth nothing.</div>
+</section>
+
+<section id="sites" data-k="websites connect wallet approve cancel sign send tip dogefeed connected sites revoke permissions window.arcade">
+  <h2>Websites and your wallet</h2>
+  <p>Websites, both ordinary ones and name sites, can ask your wallet for things, such as a social site that wants you to post or tip. <b>Nothing happens without you.</b> Each request shows a sheet in the sidebar with what the site asks, and two buttons: <span class="pill no">Cancel</span> and the action itself (<span class="pill ok">Connect</span>, <span class="pill ok">Sign</span> or <span class="pill ok">Send</span>).</p>
+  <div class="flow">
+    <div class="fstep"><b>1 · Connect</b><span>The site asks to see your address on one chain. You approve once; it is remembered for that site.</span></div>
+    <div class="fstep"><b>2 · Read</b><span>A connected site may read that address and its balance. Nothing more.</span></div>
+    <div class="fstep"><b>3 · Sign</b><span>Signing a message asks you every time, showing the exact text.</span></div>
+    <div class="fstep"><b>4 · Pay</b><span>A payment shows every output, the fee and the total before anything is sent. If the wallet is locked, it asks for your password first.</span></div>
+  </div>
+  <p>Changed your mind? <b>Connected sites</b> in the ≡ menu lists every site you've connected, and you can disconnect any of them.</p>
+  <button data-ui="sites">Connected sites</button>
+  <div class="demo">
+    <h3>See an approval sheet</h3>
+    <p class="dim">This page can ask to connect, as any website would. It's safe: approve or cancel, and you can disconnect it afterwards under Connected sites.</p>
+    <div class="btns"><button id="democonnect" class="pri">Ask to connect (Dogecoin)</button><button id="demosign">Ask to sign a message</button></div>
+    <div class="demoout" id="demoout"></div>
+  </div>
+</section>
+
+<section id="mesh" data-k="mesh arcade node link connecting seeds peers dot green gold red local public relay">
+  <h2>The Arcade mesh</h2>
+  <p>The Arcade mesh is a network of arcades: computers that keep the chains and share them. The browser keeps no chain itself. It links to one arcade and asks it, so it stays small and fast.</p>
+  <div class="cards">
+    <div class="card"><h3>Who it links to</h3><ol class="tight"><li>The Arcade on <b>this computer</b>, if you run one and turn on <i>Use the Arcade running on this computer</i> in Mesh &amp; settings (the most private).</li><li>Arcades you added under Mesh &amp; settings.</li><li>Other arcades it finds on the mesh.</li></ol><p>It only uses arcades whose operator has a registered @name.</p><p>You don't need Arcade installed: by itself the browser links to arcades on the internet.</p><button data-ui="settings">Mesh &amp; settings</button></div>
+    <div class="card"><h3>The mesh dot</h3><p><span class="led on"></span> green: linked to the arcade on this computer.<br><span class="led far"></span> gold: linked to an arcade elsewhere.<br><span class="led wait"></span> grey, pulsing: connecting.<br><span class="led off"></span> red: no arcade reachable. The browser keeps trying.</p></div>
+    <div class="card"><h3>What an arcade sees</h3><p>The arcade you link to sees what you look up on the chains and the transactions you send. It never sees your keys or your Web2 browsing. For the most privacy, run Arcade on this computer.</p></div>
+  </div>
+</section>
+
+<section id="support" data-k="arcade v1 download install node supporter support mesh index indexing blockchain earn earning paid arcade seal storage windows linux mac macos">
+  <h2>Become a supporter of the mesh</h2>
+  <p>This browser keeps no chain. Everything it shows comes from people who run <b>Arcade V1</b>, the full program, on their own computers. Run one too: you help keep the chains available, and you're paid in ARCADE for the data you hold.</p>
+  <div class="cards">
+    <div class="card"><h3>1. Index the chains</h3><p>Pick the chains you want: Dogecoin, Pepecoin, Litecoin and more. Your arcade downloads their blocks, checks them, and works out who holds which inscriptions, tokens and names.</p></div>
+    <div class="card"><h3>2. Hold the data</h3><p>It shares that data with browsers and other arcades, and keeps sealed copies that the ARCADE chain checks with regular audits.</p></div>
+    <div class="card"><h3>3. Get paid in ARCADE</h3><p>You earn for sealed data that passes its audits; the more you hold, the bigger your share. The first payout comes 2 to 4 days after your first data is registered.</p></div>
+  </div>
+  <p class="dim">Good to know: the ARCADE chain is still a test network, so the ARCADE you earn now is a test coin. Whole chains need a lot of disk space, and you earn only while your computer is on and passing audits. You can start with one small chain. Arcade V1 is beta software with no independent audit yet: don't keep savings in it.</p>
+  <button class="pri" id="getv1" aria-expanded="false" aria-controls="getbox">Download Arcade V1</button>
+  <div id="getbox" hidden>
+    <h3>Which system is your computer?</h3>
+    <div class="btns" id="getos"><button data-os="windows">Windows</button><button data-os="linux">Linux</button><button data-os="mac">Mac</button></div>
+    <div id="getout" role="status"></div>
+  </div>
+</section>
+
+<section id="safety" data-k="safety privacy security keys words scam phishing screening sandbox private">
+  <h2>Safety and privacy</h2>
+  <ul class="checks">
+    <li><b>Your keys stay here.</b> Transactions are built and signed in the browser; only the signed transaction goes to the mesh.</li>
+    <li><b>You approve everything.</b> No site can connect, sign or pay without the sheet in the sidebar and your click.</li>
+    <li><b>Never type your 12 words into a website.</b> Only the browser's own wallet sidebar ever asks for them.</li>
+    <li><b>Check the payment sheet.</b> It shows where the coins go and the fee. If something looks wrong, Cancel.</li>
+    <li><b>Name sites and apps run sandboxed</b>, apart from your files and this browser's settings.</li>
+    <li><b>Content is screened</b> by the arcade as Arcade screens it, so known harmful content is covered.</li>
+    <li><b>Private tabs</b> forget everything when closed.</li>
+  </ul>
+</section>
+
+<section id="keys" data-k="keyboard shortcuts keys ctrl hotkeys">
+  <h2>Keyboard shortcuts</h2>
+  <div class="kgrid">
+    <div><kbd>Ctrl+T</kbd> New tab</div><div><kbd>Ctrl+Shift+N</kbd> New private tab</div>
+    <div><kbd>Ctrl+W</kbd> Close tab</div><div><kbd>Ctrl+Tab</kbd> Next tab</div>
+    <div><kbd>Ctrl+L</kbd> Go to the address bar</div><div><kbd>Alt+←</kbd> / <kbd>Alt+→</kbd> Back / Forward</div>
+    <div><kbd>F5</kbd> Reload</div><div><kbd>Ctrl+D</kbd> Add to favourites</div>
+    <div><kbd>Ctrl+Shift+B</kbd> Favourites bar</div><div><kbd>Ctrl+H</kbd> History</div>
+    <div><kbd>Ctrl+J</kbd> Downloads</div><div><kbd>Ctrl+F</kbd> Find in page</div>
+    <div><kbd>Ctrl+S</kbd> Save page as</div><div><kbd>Ctrl+P</kbd> Print</div>
+    <div><kbd>Ctrl +</kbd> / <kbd>Ctrl −</kbd> Zoom</div><div><kbd>F12</kbd> Developer tools</div>
+  </div>
+</section>
+
+<section id="faq" data-k="faq questions help problems connecting not working arcade send limitations">
+  <h2>Questions</h2>
+  <details><summary>It says "Connecting to the mesh…"</summary><p>The browser is looking for an arcade that serves browsers. That needs Arcade v0.1.230 or newer. If you run Arcade on this computer, keep it running and up to date. Otherwise the browser looks for arcades with a registered @name on the mesh. Mesh &amp; settings shows what it's trying, and lets you add an arcade by its address.</p></details>
+  <details><summary>Web3 asks for my @name</summary><p>The chains are open to people with a registered @name. Claim one in the wallet, or set the one you have (see <a href="#name">Your @name</a>).</p></details>
+  <details><summary>How do I use my Arcade wallet here?</summary><p>Open the wallet, choose Import, and type the same 12 words. You get the same addresses and the same @name. Your Arcade wallet isn't changed.</p></details>
+  <details><summary>I forgot my password</summary><p>Choose <i>Forget this wallet</i> in the wallet and import your 12 words again with a new password. Without the 12 words a wallet can't be recovered.</p></details>
+  <details><summary>Can I send ARCADE coins?</summary><p>Not yet: the coin chains (Dogecoin, Pepecoin, Litecoin and the rest) can send; ARCADE sends are coming.</p></details>
+  <details><summary>What isn't done yet?</summary><ul><li>Sending ARCADE.</li><li>Apps that rely on Arcade's own app API.</li><li>Tracker blocking.</li><li>Checking answers against several arcades (one arcade answers for now).</li><li>Some websites with strict security rules may not reach the wallet.</li></ul></details>
+  <details><summary>Where is my data kept?</summary><p>In your Windows profile, under <code>AppData\Roaming\com.arcade.browser</code>: the encrypted wallet, favourites, history, settings and connected sites. Uninstalling from Windows Settings → Apps removes the program.</p></details>
+</section>
+
+<section id="dev" data-k="developer site builders api window.arcade connect sign send code javascript">
+  <h2>For site builders</h2>
+  <p>Pages opened in Arcade Browser get <code>window.arcade</code>. Every call returns a promise; a user who says no rejects it with code <code>4001</code>.</p>
+<pre><code>if (window.arcade) {
+  const { address } = await arcade.connect({ chain: 'doge' });   // asks the user once
+  const { amount }  = await arcade.getBalance({ chain: 'doge' });
+  const { signature } = await arcade.signMessage('hello', { chain: 'doge' });
+  const { txid, fee } = await arcade.sendPayment({ chain: 'doge', to: 'D…', amount: '1.5' });
+}</code></pre>
+  <p class="dim">Also: <code>getAddress</code>, <code>getChains</code>, <code>sendTransaction</code> (several outputs, <code>data:</code> outputs too), <code>disconnect</code>, and <code>on('locked' | 'disconnected', fn)</code>.</p>
+</section>
+
+<p class="foot">Arcade Browser 0.1 · You can open this guide any time from ≡ → <b>Welcome &amp; help</b>, or by typing <code>arcade://welcome</code>.</p>
+</main>
+</div>
+<div class="toast" id="toast" hidden></div>
+</body>
+</html>

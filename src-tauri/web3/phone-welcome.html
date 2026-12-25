@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to Arcade Browser</title>
+<link rel="stylesheet" href="/_static/page.css">
+<link rel="stylesheet" href="/_static/theme.css" id="theme">
+<link rel="stylesheet" href="/_static/phone-welcome.css">
+<link rel="icon" href="/_static/logo.png">
+<script src="/_static/phone-welcome.js" defer></script>
+</head>
+<body>
+<header class="wh"><img src="/_static/logo.png" alt=""><h1>Welcome to <b>Arcade Browser</b></h1>
+<p>The everyday web and the chains in one browser, with your wallet built in.</p></header>
+<main>
+  <ol class="ws">
+    <li id="s-mesh"><span class="tick"></span><div><b>Link to the Arcade mesh</b><p id="mesh">Happens by itself.</p></div></li>
+    <li id="s-wallet"><span class="tick"></span><div><b>Make or bring a wallet</b><p>A new one, or the 12 words of your Arcade wallet: the same coins, @name and messages as on your computer.</p><button class="btn" data-do="wallet">Open the wallet</button></div></li>
+    <li id="s-tag"><span class="tick"></span><div><b>Get your @name</b><p>It opens Web3. If your words already hold one, it is found by itself. A new one costs only the network fee.</p><button class="btn ghost" data-do="wallet">Your @name</button></div></li>
+    <li id="s-web3"><span class="tick"></span><div><b>Look around Web3</b><p>Blocks, inscriptions, tokens, name sites and the App Store, on every chain.</p><button class="btn ghost" data-do="web3" data-url="/">Open Web3</button></div></li>
+  </ol>
+
+  <h2>Getting around</h2>
+  <details open><summary>The two bars</summary><p><b>At the top:</b> the round picture says where you browse. Tap it to pick the internet or a chain. Then the address, the mesh dot (green or gold: linked) and your wallet.</p><p><b>At the bottom:</b> back, forward, home, your open tabs, and the menu with everything else.</p></details>
+  <details><summary>Tabs</summary><p>The square with a number shows every open tab with a picture of its page. Tap one to go to it; push it aside, or press ✕, to close it. <b>Private tab</b> keeps no history, cookies or logins.</p></details>
+  <details><summary>What to type</summary><p>A website, or words to search. For a chain, name it first: <code>doge/heimdall.doge</code>. A <code>@name</code>, an address, a transaction, a block number or a <code>$TICK</code> work too.</p></details>
+  <details><summary>Links and pictures</summary><p>Hold one down to open it in a new tab, copy it, share it or save it.</p></details>
+
+  <h2>Inscribing</h2>
+  <details><summary>It goes on with the app closed</summary><p>Every piece is signed on this phone before the first is sent. They then go out by themselves, block after block, with the app closed or the screen off, and a notification shows how far it is. If the phone is restarted, they go on after it.</p><p>Android may stop apps to save power: allow it once under <b>Settings → Let it run without battery limits</b>.</p><button class="btn ghost" data-do="settings">Open Settings</button> <button class="btn ghost" data-do="inscribe">Inscribe</button></details>
+
+  <h2>Your wallet</h2>
+  <details><summary>Where it is kept</summary><p>On this phone only, inside this app and encrypted with your password. It is left out of Android's backups: your 12 words on paper are the only other copy. While they are on screen, no screenshot can be taken.</p></details>
+  <details><summary>Websites and your wallet</summary><p>A site can only ask. You see exactly what it wants, and nothing is signed or sent until you approve it.</p></details>
+  <details><summary>Using the same wallet on phone and computer</summary><p>That works: the coins are on the chain, not in the app. Don't inscribe or send from both in the same minute, as both could pick the same coin.</p></details>
+</main>
+<footer>Find this page again under ≡ → Welcome &amp; help</footer>
+</body>
+</html>

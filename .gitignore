@@ -1,0 +1,20 @@
+# Build output
+node_modules/
+target/
+src-tauri/target/
+src-tauri/gen/
+android/app/src/main/jniLibs/
+android/.gradle/
+android/local.properties
+# Arcade's source (cloned beside the browser to build it: see BUILDING.md)
+arcade-src/
+# Local tools (libclang for Windows builds)
+tools/
+# Signing keys: never in the repository
+android/keys/
+*.jks
+*.keystore
+*.key
+*.seed
+# Builds made with build/linux-arm64/build.sh
+dist/

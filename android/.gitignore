@@ -1,0 +1,4 @@
+keys/
+local.properties
+.gradle/
+app/src/main/jniLibs/

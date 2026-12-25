@@ -1,0 +1,21 @@
+.wh{text-align:center;padding:30px 20px 6px;background:radial-gradient(90% 120% at 50% 0,color-mix(in srgb,var(--gold) 16%,transparent),transparent 72%)}
+.wh img{width:84px;height:84px;filter:drop-shadow(0 8px 22px color-mix(in srgb,var(--gold) 35%,transparent))}
+.wh h1{font-size:25px;margin:12px 0 6px;word-break:normal}.wh h1 b{color:var(--goldt)}.wh p{margin:0 auto;max-width:330px;color:var(--dim)}
+.ws{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.ws li{display:flex;gap:13px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:min(16px,var(--round));counter-increment:s}
+.ws p{margin:3px 0 0;color:var(--dim);font-size:14px}.ws .btn{margin-top:10px}
+.tick{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--gold);color:var(--goldt);display:grid;place-items:center;font-weight:700}.tick::before{content:counter(s)}
+.done .tick{background:var(--green);border-color:var(--green);color:var(--green-ink)}.done .tick::before{content:"✓"}.done .btn{display:none}
+details{background:var(--panel);border:1px solid var(--line);border-radius:min(14px,var(--round));margin-bottom:8px;padding:0 14px}
+summary{padding:14px 0;font-weight:600;cursor:pointer}details p{margin:0 0 12px;color:var(--dim);font-size:14px}details p b{color:var(--text)}details .btn{margin-bottom:14px}
+code{background:var(--panel2);padding:1px 6px;border-radius:min(5px,var(--round));font-size:13px}
+.btn{font-size:14px;padding:9px 16px}
+
+/* Never wider than the screen, whatever came from the mesh or didn't (phones): long ids and addresses wrap, wide
+   tables and boxes scroll inside themselves. */
+html,body{max-width:100%;overflow-x:clip}
+img,video,iframe,svg,canvas{max-width:100%}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
+p,li,td,th,h1,h2,h3,dd,dt,.sub,.error,.err,.loading{overflow-wrap:anywhere}
+.card,.tablewrap{max-width:100%;overflow-x:auto}
+@media (max-width:600px){main{padding:14px}}

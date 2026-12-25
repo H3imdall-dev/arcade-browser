@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Arcade Browser</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="phone.css">
+<script src="phone-bridge.js"></script>
+<script src="qrcode.js" defer></script>
+<script src="chains.js" defer></script>
+<script src="holdings.js" defer></script>
+<script src="app.js" defer></script>
+<script src="messages.js" defer></script>
+<script src="info.js" defer></script>
+<script src="history.js" defer></script>
+<script src="phone.js" defer></script>
+<script src="scan.js" defer></script>
+<script src="dev.js" defer></script>
+</head>
+<body class="phone">
+<div id="frame">
+  <div id="bar">
+    <button id="netbtn" aria-label="Where you browse: the internet or a chain"></button>
+    <div id="chainbox" hidden><button id="chainbtn" aria-label="The chain you browse"><span id="chainsym"></span><span id="chainname"></span></button></div>
+    <form id="addr">
+      <span id="lock"></span>
+      <input id="url" type="text" inputmode="url" enterkeyhint="go" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Search or type an address">
+      <button id="urlclear" type="button" class="icon" aria-label="Clear" hidden></button>
+      <button id="star" type="button" class="icon" aria-label="Favourite"></button>
+      <button id="reload" type="button" class="icon" aria-label="Reload"></button>
+      <button id="newer" type="button" hidden title="This page was shown from the cache: the mesh has a newer version">↻ Newer</button>
+    </form>
+    <button id="meshdot" class="icon" aria-label="Mesh"><span class="dot"></span></button>
+    <button id="walletbtn" aria-label="Wallet"><span id="walletface"></span><span id="walletlabel" hidden></span></button>
+    <i id="progress"></i>
+  </div>
+  <div id="typing"><div id="mode"><button type="button" data-m="web2" class="on">Web2 · internet</button><button type="button" data-m="web3">Web3 · chains</button></div></div>
+</div>
+
+<div id="page">
+  <div id="start" hidden>
+    <div class="logo"><img src="logo.png" alt=""><span>Arcade <b>Browser</b></span></div>
+    <form id="startform"><input id="startq" enterkeyhint="go" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="Search, or type an address or @name" spellcheck="false"></form>
+    <div class="quick">
+      <button data-go="web3home"><i data-i="chain"></i>Explore</button>
+      <button data-go="inscribe"><i data-i="pen"></i>Inscribe</button>
+      <button data-go="store"><i data-i="apps"></i>App Store</button>
+      <button data-p="messages"><i data-i="chat"></i>Messages</button>
+    </div>
+    <h3>Favourites</h3>
+    <div id="tiles"></div>
+  </div>
+</div>
+
+<section id="dev" hidden>
+  <header><div id="devtabs"></div><button id="devtall" class="icon" aria-label="Taller or shorter"></button><button id="devclose" class="icon" aria-label="Close developer view"></button></header>
+  <div id="devbody"></div>
+</section>
+
+<nav id="dock">
+  <button id="back" aria-label="Back"></button>
+  <button id="fwd" aria-label="Forward"></button>
+  <button id="home" aria-label="Home"></button>
+  <button id="tabsbtn" aria-label="Open tabs"><span id="tabcount">1</span></button>
+  <button id="menubtn" aria-label="Menu"></button>
+</nav>
+
+<section id="switcher" hidden>
+  <header><h2>Tabs</h2><span class="grow"></span><button id="closeall" class="btn grey">Close all</button><button id="swdone" class="btn" aria-label="Done"></button></header>
+  <div id="cards"></div>
+</section>
+
+<div id="scrim" hidden></div>
+<aside id="side" hidden>
+  <button id="sideclose" class="icon" aria-label="Close"></button>
+  <div id="sheets"></div>
+  <div id="sidebody"></div>
+</aside>
+
+<div id="menu" class="pop drawer" hidden></div>
+<div id="chains" class="pop drawer" hidden></div>
+<div id="held" class="pop drawer" hidden></div>
+<div id="suggest" class="pop suggest" hidden></div>
+<div id="findbar" hidden><input id="findq" placeholder="Find in page" enterkeyhint="search" autocapitalize="off"><span id="findn" class="muted"></span><button id="findprev" class="icon" aria-label="Previous"></button><button id="findnext" class="icon" aria-label="Next"></button><button id="findclose" class="icon" aria-label="Close"></button></div>
+<div id="toast" hidden></div>
+
+<!-- What the desktop frame has and a phone's doesn't show. -->
+<div hidden><div id="strip"><div id="tabs"></div><button id="newtab"></button><img id="logo" alt=""><button id="wmin"></button><button id="wmax"></button><button id="wclose"></button></div><div id="favbar"></div></div>
+</body>
+</html>

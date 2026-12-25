@@ -1,0 +1,316 @@
+:root{--bg:#0f0e1a;--panel:#181628;--panel2:#201d34;--line:#2a2742;--text:#ecebf5;--dim:#9a97b5;--gold:#ffc42e;--blue:#408cff;--green:#3ddc84;--red:#ff5d6c;--goldt:#ffc42e;--gold-ink:#1a1400;--green-ink:#03140a;--red-ink:#fff;--priv:#b18cff;--w3bg:#18140a;--w3line:#5a4810;--pre:#0a0914;--note:#2a2410;--note-ink:#ffe9a8;--err:#2a1016;--err-ink:#ffc2c8;--font:"Segoe UI",system-ui,sans-serif;--fs:14px;--round:99px;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.5 var(--font)}
+a{color:var(--goldt);text-decoration:none}a:hover{text-decoration:underline}
+.top{display:flex;align-items:center;gap:20px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.brand{font-size:17px;color:var(--text);display:flex;align-items:center;gap:8px}.brand b{color:var(--goldt)}
+.brand .dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(90deg,var(--blue) 50%,var(--gold) 50%)}
+/* (Room for the round "i", which provider.js puts at the top right of these pages.) */
+body.has-i .top{padding-right:52px}
+.top nav{display:flex;gap:16px}.top nav a{color:var(--dim)}.top nav a:hover{color:var(--text)}
+.link{margin-left:auto;font-size:12px;color:var(--dim)}
+.link.ok::before{content:"● ";color:var(--green)}.link.far::before{content:"● ";color:#f2b01e}.link.off::before{content:"● ";color:var(--red)}
+main{max-width:1180px;margin:0 auto;padding:24px}
+footer{color:var(--dim);font-size:12px;text-align:center;padding:30px}
+h1{font-size:24px;margin:0 0 4px;word-break:break-all}h2{font-size:16px;margin:28px 0 10px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.sub{color:var(--dim);margin-bottom:18px;word-break:break-all}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:min(12px,var(--round));padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:min(12px,var(--round));padding:14px}.stat .k{color:var(--dim);font-size:12px}.stat .v{font-size:20px;font-weight:600;word-break:break-all}
+.big{font-size:34px;font-weight:700}.big small{font-size:16px;color:var(--dim);font-weight:400}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--dim);font-weight:500;font-size:12px}
+td.mono,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}
+.num{text-align:right;white-space:nowrap}
+.ins{background:var(--panel);border:1px solid var(--line);border-radius:min(12px,var(--round));overflow:hidden;display:flex;flex-direction:column}
+.ins .view{aspect-ratio:1;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ins .view img{width:100%;height:100%;object-fit:contain;image-rendering:auto}
+.ins .view iframe{width:100%;height:100%;border:0;pointer-events:none;background:#fff}
+.ins .view .txt{padding:10px;font-family:Consolas,monospace;font-size:11px;color:var(--dim);white-space:pre-wrap;word-break:break-all;align-self:flex-start;max-height:100%;overflow:hidden}
+.ins .cap{padding:8px 10px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between;gap:6px}
+.tabs{display:flex;gap:6px;margin:18px 0 12px;flex-wrap:wrap}.tabs button{background:var(--panel);border:1px solid var(--line);color:var(--dim);padding:6px 14px;border-radius:min(20px,var(--round));cursor:pointer}.tabs button.on{color:var(--gold-ink);background:var(--gold);border-color:var(--gold)}
+/* The chains: small panes of glass, the logo over the name, the one picked lit. */
+.chainpick{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 18px}
+.chainpick a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;width:76px;height:80px;padding:6px 3px;border:1px solid color-mix(in srgb,var(--text) 13%,transparent);border-radius:min(14px,var(--round));color:var(--dim);font-size:11px;line-height:1.2;text-align:center;background:linear-gradient(155deg,color-mix(in srgb,var(--text) 13%,transparent),color-mix(in srgb,var(--text) 3%,transparent) 55%,color-mix(in srgb,var(--text) 6%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 16%,transparent),0 4px 14px rgba(0,0,0,.22);backdrop-filter:blur(8px);transition:transform .12s,border-color .12s,box-shadow .12s}
+.chainpick a:hover{text-decoration:none;color:var(--text);transform:translateY(-2px);border-color:color-mix(in srgb,var(--text) 34%,transparent)}
+.chainpick a.on{color:var(--goldt);border-color:var(--gold);background:linear-gradient(155deg,color-mix(in srgb,var(--gold) 30%,transparent),color-mix(in srgb,var(--gold) 7%,transparent) 60%,color-mix(in srgb,var(--gold) 15%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--gold) 45%,transparent),0 0 16px color-mix(in srgb,var(--gold) 32%,transparent)}
+.chainpick .coin{width:32px;height:32px;margin:0}
+.chainpick a{position:relative}.chainpick a.home::after{content:"";position:absolute;top:5px;right:5px;width:13px;height:13px;background:var(--gold);clip-path:polygon(50% 0,100% 46%,86% 46%,86% 100%,60% 100%,60% 64%,40% 64%,40% 100%,14% 100%,14% 46%,0 46%)}
+.pickmenu{position:fixed;z-index:50;width:min(250px,calc(100vw - 16px));padding:12px;display:grid;gap:8px;background:var(--bg);background-image:linear-gradient(color-mix(in srgb,var(--text) 7%,transparent),color-mix(in srgb,var(--text) 7%,transparent));border:1px solid color-mix(in srgb,var(--text) 22%,transparent);border-radius:min(12px,var(--round));box-shadow:0 10px 34px rgba(0,0,0,.45)}
+.pickmenu b{display:flex;align-items:center;gap:8px}.pickmenu .coin{width:22px;height:22px;margin:0}.pickmenu small{color:var(--dim);line-height:1.35}
+.hero{text-align:center;padding:40px 0 20px}.hero h1{font-size:38px}.hero p{color:var(--dim)}
+.search{display:flex;max-width:720px;margin:20px auto}.search input{flex:1;padding:14px 18px;border-radius:min(28px,var(--round)) 0 0 min(28px,var(--round));border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:15px;outline:none}.search input:focus{border-color:var(--gold)}.search button{padding:0 22px;border-radius:0 min(28px,var(--round)) min(28px,var(--round)) 0;border:0;background:var(--gold);color:var(--gold-ink);font-weight:600;cursor:pointer}
+.notice{border:1px solid var(--gold);background:var(--note);color:var(--note-ink);border-radius:min(10px,var(--round));padding:12px 16px;margin:12px 0}
+.error{border:1px solid var(--red);background:var(--err);color:var(--err-ink);border-radius:min(10px,var(--round));padding:12px 16px;margin:12px 0}
+.loading{color:var(--dim);padding:40px;text-align:center}
+.app{display:flex;flex-direction:column;gap:8px}.app .t{font-weight:600}.app .d{color:var(--dim);font-size:12px;flex:1}.app button,.btn{background:var(--gold);color:var(--gold-ink);border:0;border-radius:min(8px,var(--round));padding:8px 12px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--goldt);border:1px solid var(--gold)}
+.pill{display:inline-block;padding:2px 8px;border-radius:min(10px,var(--round));background:var(--panel2);border:1px solid var(--line);color:var(--dim);font-size:11px}
+.frame{width:100%;height:70vh;border:1px solid var(--line);border-radius:min(12px,var(--round));background:#fff}
+body.err main{padding-top:80px;text-align:center}
+
+
+.chainpick .lab{flex-basis:100%;font-size:12px;color:var(--dim);text-align:center}
+
+.coin{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:6px}
+.brand img{width:22px;height:22px}
+.chainline .coin{margin-right:2px}
+
+/* Inscribed pages on ours: no white sheet behind them. (A frame is only see-through when its page has the same colour
+   scheme as the frame, so the frame's is set to the one /content/...?on=dark gives a page that names none.) */
+iframe{background:transparent!important;border:0;color-scheme:dark}
+body.bare{display:flex;flex-direction:column;min-height:100vh}
+body.bare main{max-width:none;width:100%;padding:0;flex:1;display:flex;flex-direction:column}
+body.bare footer{display:none}
+#insc{flex:1;display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 92px)}
+#insc iframe{width:100%;height:calc(100vh - 92px);display:block}
+#insc img{max-width:calc(100% - 48px);max-height:calc(100vh - 140px);object-fit:contain;display:block}
+#insc img.px{image-rendering:pixelated}
+#insc video{max-width:100%;max-height:calc(100vh - 110px)}
+#insc pre{margin:0;padding:24px;max-width:min(1000px,100%);white-space:pre-wrap;word-break:break-word;font:14px/1.6 Consolas,monospace;align-self:flex-start}
+#det{padding:8px 24px;color:var(--dim);font-size:12px;border-bottom:1px solid var(--line)}#det summary{cursor:pointer}#det table{max-width:900px}
+
+.grid.apps{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+a.app{color:inherit;text-decoration:none;padding:12px;cursor:pointer}a.app:hover{border-color:var(--gold)}
+.app .cover{aspect-ratio:16/10;border-radius:min(8px,var(--round));overflow:hidden;background:var(--pre);display:flex;align-items:center;justify-content:center}
+.app .cover img{width:100%;height:100%;object-fit:cover}.app .cover span{font-size:40px;font-weight:700;color:var(--goldt)}
+.app small{color:var(--dim);font-weight:400}.app .by,.app .on{color:var(--dim);font-size:12px}.app .on{display:flex;align-items:center;gap:5px}
+.find{width:100%;max-width:420px;margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:min(10px,var(--round));color:inherit;padding:9px 12px;font:inherit}
+.tabs .coin{width:14px;height:14px;vertical-align:-2px}
+/* An app has the whole tab. */
+body.solo header{display:none}body.solo #insc,body.solo #insc iframe{height:100vh;min-height:0}
+/* (The apps' own colours: a page that names none is drawn light, as everywhere.) */
+body.solo iframe{color-scheme:light;background:#fff!important}
+
+/* (What is inscribed stays on a dark sheet: a page that names no colours is drawn in light words, above.) */
+#insc{background:#0f0e1a;color:#ecebf5}
+.card.app .wear{width:100%}
+
+/* Code */
+.gbar { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; flex-wrap: wrap; }
+.gbar select { background: var(--panel, #1b1b22); color: inherit; border: 1px solid var(--line, #333); border-radius: min(8px,var(--round)); padding: 7px 10px; font: inherit; max-width: 260px; }
+.gpath { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
+.gfiles td { padding: 7px 12px; }
+.gpic { max-width: 100%; border-radius: min(8px,var(--round)); }
+.gcode { display: flex; overflow: auto; border: 1px solid var(--line, #333); border-radius: min(10px,var(--round)); max-height: 80vh; }
+.gcode pre { margin: 0; padding: 12px; border: 0; background: none; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow: visible; max-height: none; tab-size: 4; }
+.gcode .gn { text-align: right; opacity: .45; user-select: none; position: sticky; left: 0; background: var(--bg, #111); }
+.dim{color:var(--dim)}
+.join{max-width:720px}.join .sub{word-break:normal}
+.join .steps{list-style:none;padding:0;margin:22px 0;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.join .steps li{display:flex;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:min(12px,var(--round));padding:14px 16px;counter-increment:s}
+.join .steps p{margin:4px 0 0;color:var(--dim)}
+.join .tick{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--gold);color:var(--goldt);display:grid;place-items:center;font-weight:600}.join .tick::before{content:counter(s)}
+.join li.done .tick{background:var(--green);border-color:var(--green);color:var(--green-ink)}.join li.done .tick::before{content:"✓"}
+
+/* Inscribe */
+.in{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:min(8px,var(--round));padding:9px 12px;font:inherit}
+.in:focus{outline:2px solid var(--gold);outline-offset:-1px}
+textarea.in{min-height:90px;resize:vertical;font-family:Consolas,monospace;font-size:13px}
+.ibox{display:flex;flex-direction:column;gap:14px}
+.ibox p{margin:0}.ibox .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ibox label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim);flex:1;min-width:180px}
+.drop{border:2px dashed var(--line);border-radius:min(12px,var(--round));padding:26px;text-align:center;color:var(--dim);cursor:pointer}
+.drop:hover,.drop.over,.drop:focus-visible{border-color:var(--gold);color:var(--text)}
+.ifile{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ifile .pic{width:48px;height:48px;flex:none;border-radius:min(6px,var(--round));background:var(--bg);display:grid;place-items:center;overflow:hidden;font-size:11px;color:var(--dim)}
+.ifile .pic img{max-width:100%;max-height:100%}.ifile .g{flex:1;min-width:0;overflow-wrap:anywhere}
+.good{color:var(--green)}.bad{color:var(--red)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:min(16px,var(--round));padding:3px 10px;cursor:pointer;font:inherit;font-size:13px}.chips button:hover{border-color:var(--gold);color:var(--text)}
+.bar{height:8px;border-radius:min(4px,var(--round));background:var(--bg);overflow:hidden;display:flex}.bar i{display:block;background:var(--green)}.bar i+i{background:var(--gold)}
+.job{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.job .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.btn:disabled{opacity:.5;cursor:default}
+.mk{display:flex;flex-direction:column;gap:12px}.mk h3,.ibox h3{margin:0;font-size:15px}.how summary{cursor:pointer;color:var(--dim)}.how p{margin:8px 0 0}
+table.map{width:100%}table.map td:first-child{overflow-wrap:anywhere}
+.layer{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.traits,.items{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.traits figure,.items figure{margin:0;width:72px;text-align:center;font-size:11px;color:var(--dim);position:relative}
+.traits img,.items img{width:72px;height:72px;object-fit:contain;background:var(--bg);border-radius:min(6px,var(--round));display:block}.traits figcaption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.traits figure button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;padding:0}
+.post{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.post .h{display:flex;justify-content:space-between;gap:10px}.post .t{white-space:pre-wrap;overflow-wrap:anywhere}.post img{max-width:100%;max-height:360px;object-fit:contain;align-self:flex-start}
+/* A menu with each chain's logo (where the engine can't draw pictures in one, it is the plain menu). */
+@supports (appearance:base-select){
+select.pics,select.pics::picker(select){appearance:base-select}
+select.pics{min-width:210px;display:flex;align-items:center;font-size:14px;cursor:pointer}
+select.pics::picker-icon{color:var(--dim);margin-left:auto}
+select.pics::picker(select){background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:min(12px,var(--round));padding:6px;margin-top:4px;max-height:min(520px,75vh);overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+select.pics optgroup{font-size:12px;color:var(--dim);font-weight:600}
+select.pics option{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:min(8px,var(--round));font-size:14px;font-weight:400;color:var(--text);cursor:pointer}
+select.pics option:hover,select.pics option:focus{background:var(--panel2);outline:none}
+select.pics option::checkmark{order:1;margin-left:auto;color:var(--goldt)}
+select.pics selectedcontent{display:flex;align-items:center;gap:10px}
+select.pics img{width:20px;height:20px;border-radius:50%;object-fit:contain;flex:none}
+}
+/* The Inscribe tab's top box and buttons wear the picked chain's colour (inscribe.js TINTS), as in Arcade. */
+.insc{--ic:var(--gold);--ic-ink:var(--gold-ink)}
+.ihero{display:flex;gap:16px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ic);border-radius:min(12px,var(--round))}
+.ihero .l{flex:1 1 340px;min-width:0}.ihero h1{margin:8px 0 4px}.ihero p{margin:0 0 12px;color:var(--dim);max-width:60em}.ihero select.in{width:260px;max-width:100%}
+.ihero .word{display:inline-block;background:var(--ic);color:var(--ic-ink);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:min(99px,var(--round))}
+.ihero .r{display:flex;flex-direction:column;gap:6px;align-items:flex-end;min-width:0;max-width:100%;font-size:12px;text-align:right}
+.stat1{display:flex;gap:10px;align-items:baseline}.stat1>span{color:var(--dim)}.stat1 b{font-size:18px;font-variant-numeric:tabular-nums}
+.ihero code{font:12px Consolas,monospace;color:var(--dim);background:var(--panel2);border:1px solid var(--line);padding:2px 8px;border-radius:min(4px,var(--round));overflow-wrap:anywhere}
+.insc .tabs button.on,.modes button.on,.subs button.on,.insc .chips button.on{background:var(--ic);color:var(--ic-ink);border-color:var(--ic)}
+.insc .btn:not(.ghost){background:var(--ic);color:var(--ic-ink);border-color:var(--ic)}
+.insc .in:focus{outline-color:var(--ic)}.insc .drop:hover,.insc .drop.over,.insc .drop:focus-visible,.insc .chips button:hover{border-color:var(--ic)}
+.modes,.subs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.modes button,.subs button{font:inherit;background:var(--panel);color:var(--text);border:1px solid var(--line);cursor:pointer}
+.modes button{border-radius:min(10px,var(--round));padding:8px 18px;font-weight:600}.subs button{border-radius:min(99px,var(--round));padding:5px 14px}
+.modes button:hover,.subs button:hover{border-color:var(--ic)}
+.cap1{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px}
+.kind{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:18px;min-height:150px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:min(12px,var(--round));cursor:pointer}
+.kind:hover,.kind:focus-visible{border-color:var(--ic);box-shadow:0 0 0 1px var(--ic) inset;outline:none}.kind .i{font-size:26px;line-height:1;color:var(--ic)}.kind b{font-size:15px}.kind .dim{font-size:13px}
+.ibox[hidden]{display:none}.insc .ibox+.ibox{margin-top:12px}
+#t_list{display:flex;flex-direction:column;gap:6px}#t_lens{align-items:center}
+.tokrow{display:grid;grid-template-columns:minmax(80px,160px) 1fr 120px;gap:12px;align-items:center;text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:min(8px,var(--round));padding:9px 12px;cursor:pointer}
+.tokrow:hover,.tokrow:focus-visible{border-color:var(--ic);outline:none}.tokrow b{overflow-wrap:anywhere}.tokrow .dim{font-size:13px}
+.meter{height:6px;border-radius:min(3px,var(--round));background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--ic)}
+@media (max-width:640px){.ihero .r{align-items:flex-start;text-align:left}.tokrow{grid-template-columns:1fr}}
+.adv summary{cursor:pointer;color:var(--dim)}.adv[open] summary{margin-bottom:8px}.adv .row{margin:8px 0}#d_terms[hidden],#d_when[hidden]{display:none}
+#d_emoji button{font-size:17px;padding:4px 8px}#d_name{font-size:17px;letter-spacing:.03em}
+
+/* The explorer's tabs on the home page. */
+.xtabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:6px 0 16px}.xtabs a{padding:9px 14px;color:var(--dim);border-bottom:2px solid transparent;margin-bottom:-1px}.xtabs a:hover{color:var(--text);text-decoration:none}.xtabs a.on{color:var(--goldt);border-color:var(--gold)}
+.hero.low{padding:0}.hero.low h1,.hero.low p{display:none}.hero.low .search{margin:0 auto 14px}
+.xchips{margin:0 0 12px}.xchips a{border:1px solid var(--line);color:var(--dim);border-radius:min(16px,var(--round));padding:4px 12px;font-size:13px}.xchips a.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;color:var(--dim);font-size:13px}.pager input{width:76px;text-align:center;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:min(8px,var(--round));padding:6px;font:inherit}.pager .off{opacity:.4;cursor:default}
+.xtab{overflow-x:auto}.dim{color:var(--dim)}a.gold{color:var(--goldt)}
+
+/* A phone, or a narrow window. */
+@media (max-width:640px){
+.top{padding:10px 14px;gap:12px;flex-wrap:wrap}body.has-i .top{padding-right:52px}.top nav{order:3;flex-basis:100%;gap:8px;flex-wrap:wrap}.top nav a{padding:6px 12px;border:1px solid var(--line);border-radius:min(16px,var(--round));font-size:13px;white-space:nowrap}
+.brand{font-size:16px;white-space:nowrap}.link{font-size:11px;text-align:right}
+main{padding:14px}footer{padding:22px 14px}
+.hero{padding:16px 0 10px}.hero h1{font-size:26px}h1{font-size:20px}.big{font-size:27px}
+.search{margin:14px 0}.search input{min-width:0;font-size:16px;padding:12px 16px}.search button{padding:0 16px}
+/* (Nothing goes past the screen's edge: the chains, the tabs and the filters take the lines they need.) */
+body{overflow-wrap:break-word}img,video,canvas,iframe,select,input,textarea{max-width:100%}
+.chainpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px;margin:8px 0 14px}
+.chainpick a{width:auto;min-width:0}.chainpick .lab{display:none}
+.xtabs,.tabs,.chips,.modes,.subs{flex-wrap:wrap;overflow:visible}.xtabs a,.tabs button,.chips>*,.modes button,.subs button{flex:0 1 auto;max-width:100%}.xtabs a{padding:11px 13px}
+.grid,.grid.apps{grid-template-columns:repeat(2,1fr);gap:10px}.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:11px}.stat .v{font-size:16px}
+.kinds{grid-template-columns:1fr 1fr;gap:8px}.kind{padding:13px;min-height:120px}
+.in,.find,.pager input{font-size:16px}.btn{min-height:42px}
+td,th{padding:9px 7px;font-size:13px}td.mono,.mono{font-size:12px}.card{padding:13px}.card:has(>table),main>table{overflow-x:auto}
+.xtab td,.xtab th{white-space:nowrap}.pager{gap:5px;font-size:12px;flex-wrap:wrap}.pager .btn{min-height:38px;padding:8px 9px;font-size:12px;white-space:nowrap}.pager input{width:52px;padding:7px 4px}.ihero{padding:14px}.ihero .l{flex-basis:100%}.ihero select.in{width:100%}
+#insc,#insc iframe{min-height:0;height:calc(100vh - 110px)}#det{padding:8px 14px}.join .steps li{padding:12px}
+}
+#insc .model{width:100%;height:calc(100vh - 92px);min-height:320px}
+/* A chain's front page: its lists beside each other where there is room. */
+.front{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}.front>.wide{grid-column:1/-1}.front>[hidden]{display:none}
+.front h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.front h2 .all{font-size:13px;text-transform:none;letter-spacing:0;font-weight:500;flex:none}
+.front .card{padding:6px 10px}.front .card tr:last-child td{border-bottom:0}.front td{overflow-wrap:anywhere}.front td.num{white-space:normal}
+.rich .rank{color:var(--dim);width:1%;white-space:nowrap}.rich small{display:block;color:var(--dim);font-size:12px}.rich .bar{display:block;height:4px;border-radius:min(2px,var(--round));background:var(--line);margin-top:7px;overflow:hidden}.rich .bar i{display:block;height:100%;background:var(--gold)}
+@media (max-width:760px){.front{grid-template-columns:minmax(0,1fr)}}
+.iwho{font-size:13px;overflow-wrap:anywhere}.iwho:empty{display:none}.iwho>.mono{display:block;margin-top:3px;color:var(--goldt)}
+.whopick{display:block;width:100%;text-align:left;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:min(10px,var(--round));background:var(--panel);color:var(--text);font:inherit;cursor:pointer}.whopick:hover{border-color:var(--gold)}.whopick .mono{display:block;font-size:12px;color:var(--dim)}
+/* Collection items (mints of a launch), drawn from their collection's sheet */
+.citem-box{display:flex;align-items:center;justify-content:center;background:#000}
+svg.citem{width:100%;height:100%;display:block;image-rendering:pixelated}
+.cimiss{opacity:.6;font-size:12px}
+.citem-page{max-width:360px;margin:12px auto;text-align:center}
+.citem-page svg.citem{aspect-ratio:1;height:auto;background:#000;border-radius:8px}
+
+/* Never wider than the screen, whatever came from the mesh or didn't (phones): long ids and addresses wrap, wide
+   tables and boxes scroll inside themselves. */
+html,body{max-width:100%;overflow-x:clip}
+img,video,iframe,svg,canvas{max-width:100%}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
+p,li,td,th,h1,h2,h3,dd,dt,.sub,.error,.err,.loading{overflow-wrap:anywhere}
+.card,.tablewrap{max-width:100%;overflow-x:auto}
+@media (max-width:600px){main{padding:14px}}
+
+/* ---------------------------------------------------------------- the Web3 home page: lanes */
+.lane{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);padding:6px 0 10px;touch-action:pan-x pan-y}
+.lane::-webkit-scrollbar{display:none}
+.lane .track{display:flex;gap:12px;width:max-content;padding:0 4%}
+.lane.still{-webkit-mask-image:none;mask-image:none;scroll-snap-type:x proximity}.lane.still .track{padding:0 2px}.lane.still .track>*{scroll-snap-align:start}
+.front{display:block}.front>section{margin-bottom:6px}
+/* Cards on a lane */
+.lane .ins{width:150px;flex:none}
+.tile{flex:none;width:150px;min-height:112px;display:flex;flex-direction:column;gap:5px;padding:14px;border-radius:min(14px,var(--round));color:var(--text);background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);transition:transform .2s,border-color .2s;overflow:hidden}
+.tile:hover{text-decoration:none;border-color:var(--gold);transform:translateY(-3px)}
+.tile b{font-size:15px;overflow-wrap:anywhere;line-height:1.25}.tile small{color:var(--dim);font-size:12px}
+.tile .sym{font-size:22px;line-height:1;color:var(--goldt)}
+.tile .bar{display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.tile .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--green))}
+.tile.tok b{font-size:17px;color:var(--goldt)}
+.tile.name .coin{width:26px;height:26px;margin:0}
+.tile.rich{width:170px}.tile.rich .rank{font-size:12px;color:var(--dim);font-weight:700}.tile.rich .v{font-size:18px;font-weight:700}
+.tile.podium{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}.tile.r1{background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 28%,var(--panel2)),var(--panel))}
+.tile.r1 .rank::before{content:"👑 "}
+.tile.kind{width:120px;min-height:96px;align-items:center;text-align:center;justify-content:center}
+.lane.feed .post{flex:none;width:min(320px,80vw);margin:0;max-height:330px;overflow:hidden}
+.lane .stat{flex:none;min-width:150px;display:block;color:var(--text);background:radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--gold) 18%,transparent),transparent 60%),var(--panel);transition:transform .2s,border-color .2s}
+.lane .stat:hover{text-decoration:none;border-color:var(--gold);transform:translateY(-3px)}
+.lane.stats .track{gap:10px}
+/* The chains: a lane turning in 3D, the home chain crowned */
+.lane.chains{perspective:900px;padding:14px 0 18px}.lane.chains .track{gap:4px;transform-style:preserve-3d}
+.chaincard{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:104px;height:116px;border-radius:min(18px,var(--round));color:var(--dim);font-size:12.5px;text-align:center;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--text) 10%,transparent),color-mix(in srgb,var(--text) 3%,transparent));border:1px solid color-mix(in srgb,var(--text) 14%,transparent);box-shadow:0 10px 24px #0007;will-change:transform;transition:border-color .2s,color .2s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chaincard:hover{text-decoration:none;color:var(--text);border-color:color-mix(in srgb,var(--text) 34%,transparent)}
+.chaincard .coin{width:46px;height:46px;margin:0;filter:drop-shadow(0 4px 8px #0008)}
+.chaincard.on{color:var(--goldt);border-color:var(--gold);background:linear-gradient(155deg,color-mix(in srgb,var(--gold) 32%,transparent),color-mix(in srgb,var(--gold) 6%,transparent) 60%,color-mix(in srgb,var(--gold) 16%,transparent))}
+.chaincard.home::after{content:"";position:absolute;top:7px;right:7px;width:18px;height:18px;background:var(--gold);clip-path:polygon(50% 0,100% 46%,86% 46%,86% 100%,60% 100%,60% 64%,40% 64%,40% 100%,14% 100%,14% 46%,0 46%);filter:drop-shadow(0 0 4px var(--gold))}
+.chaincard.home::before{content:"Home";position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--gold-ink);background:var(--gold);padding:1px 7px;border-radius:6px 6px 0 0}
+.lane.chains.test .chaincard{width:88px;height:96px;font-size:11.5px}.lane.chains.test .coin{width:36px;height:36px}
+.lanelab{text-align:center;font-size:12px;color:var(--dim);margin-top:-6px}
+/* Held down to make it the home chain: it sinks, a ring fills round it, then it pops */
+.chaincard.holding{outline:2px solid transparent;animation:sink .65s ease-out forwards}
+.chaincard.holding .coin{animation:ring .65s linear forwards}
+@keyframes sink{to{box-shadow:0 0 0 3px var(--gold),0 0 22px color-mix(in srgb,var(--gold) 60%,transparent);filter:brightness(1.15)}}
+@keyframes ring{from{transform:scale(1) rotate(0)}to{transform:scale(.86) rotate(-12deg)}}
+.chaincard.heldnow,.chaincard.crowned{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{filter:brightness(1.6)}40%{box-shadow:0 0 0 4px var(--gold),0 0 30px var(--gold)}100%{filter:none}}
+/* What can be searched, drifting by under the box */
+.sugglane{max-width:720px;margin:-8px auto 4px;padding:4px 0}
+.sug{flex:none;display:flex;gap:6px;align-items:baseline;background:color-mix(in srgb,var(--text) 6%,transparent);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.sug small{color:var(--dim)}.sug b{color:var(--goldt);font-weight:600}.sug:hover{border-color:var(--gold)}
+@media (prefers-reduced-motion:reduce){.chaincard.holding,.chaincard.heldnow,.chaincard.crowned{animation:none}}
+@media (max-width:600px){.chaincard{width:92px;height:104px}.chaincard .coin{width:40px;height:40px}.tile{width:138px}.lane .ins{width:136px}}
+.lane .track{margin:0 auto}
+@media (prefers-reduced-motion:reduce){.pending .cube{animation:none}}
+.hero{position:relative}.viewbtn{display:block;margin:6px auto 0;background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}.viewbtn:hover{color:var(--text);border-color:var(--gold)}
+.hero.low .viewbtn{margin:-6px auto 10px}
+.chainpick a.holding{animation:sink .65s ease-out forwards}.chainpick a.heldnow,.chainpick a.crowned{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.classic .front{display:grid}
+
+/* Blocks, as a chain draws them: cubes joined one to the next, the newest first. A cube is a square face, a top and a
+   right side, each drawn by its outline so the corners meet (--s: the face, --d: how deep it looks). */
+.blocks .track{gap:34px;padding:4px 4px 6px}
+.blk{--s:118px;--d:20px;flex:none;position:relative;display:block;width:calc(var(--s) + var(--d));height:calc(var(--s) + var(--d));color:var(--text)}
+.blk:hover{text-decoration:none}
+.blk .cube{position:absolute;inset:0;display:block}
+.blk .ctop{position:absolute;left:0;top:0;width:calc(var(--s) + var(--d));height:var(--d);clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%);background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 62%,var(--panel2)),color-mix(in srgb,var(--gold) 42%,var(--panel2)))}
+.blk .cside{position:absolute;right:0;top:0;width:var(--d);height:calc(var(--s) + var(--d));clip-path:polygon(0 var(--d),100% 0,100% calc(100% - var(--d)),0 100%);background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 30%,#000),color-mix(in srgb,var(--gold) 14%,#000))}
+.blk .face{position:absolute;left:0;top:var(--d);width:var(--s);height:var(--s);box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:8px 6px;text-align:center;overflow:hidden;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--gold) 24%,var(--panel2)),var(--panel) 75%);border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line))}
+.blk .face>*{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk .face .coin{flex:none;width:24px;height:24px;margin:0 0 2px}.blk .face b{font-size:15px}.blk .face span{font-size:12px}.blk .face small{font-size:11px;color:var(--dim)}
+.blk+.blk::before{content:"";position:absolute;left:-34px;top:calc(var(--d) + var(--s) / 2 - 3px);width:34px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--gold) 0 8px,transparent 8px 11px);opacity:.7}
+.blk:hover .face{border-color:var(--gold);box-shadow:0 0 18px color-mix(in srgb,var(--gold) 45%,transparent)}
+.blk.newest .face{animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 20px color-mix(in srgb,var(--gold) 55%,transparent)}}
+/* Waiting for a block: blue, dashed, breathing */
+.pending .blk{--s:104px;--d:16px}.pending .blk+.blk::before{display:none}
+.pending .face{background:color-mix(in srgb,var(--blue) 12%,var(--panel));border:1.5px dashed color-mix(in srgb,var(--blue) 70%,var(--line))}
+.pending .face b{font-size:13px}.pending .face span{font-size:11px}.pending .face .pill{font-size:10px;padding:1px 6px}
+.pending .ctop{background:color-mix(in srgb,var(--blue) 40%,var(--panel2))}.pending .cside{background:color-mix(in srgb,var(--blue) 20%,#000)}
+.pending .cube{animation:breathe 2.6s ease-in-out infinite}.pending .blk:nth-child(2n) .cube{animation-delay:-1.3s}
+@keyframes breathe{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.blk.newest .face,.pending .cube{animation:none}}
+@media (max-width:600px){.blk{--s:106px;--d:18px}}.blk .face>*{line-height:1.3;padding-bottom:1px}.blk .face{gap:0}
+/* An explorer page's way to the Inscribe page's mint */
+.mintbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 18px}
+.mintbtn{font-size:15px;padding:10px 18px}
+
+/* An address's NFTs: Matrix protocol collections, then inscriptions */
+.hsub { margin: 14px 0 8px; font-size: 15px; }
+
+/* A held map's picture (explorer.map_picture) */
+.mappic { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; background: #000; border-radius: 4px; overflow: hidden; color: #C2A633; font-size: 11px; }
+.mappic img { width: 100%; height: 100%; display: block; }
+/* A map claim among inscriptions: the map's picture, filling the card (its text until then, dimmed when it isn't the claim that counts) */
+.ins .view .mappic.card { width: 100%; height: 100%; border-radius: 0; font-size: 13px; }
+.mappic.later { background: transparent; color: inherit; opacity: .55; }
+/* The chain carousels: nothing in them is selected or dragged (a held card picks the home chain), nor anywhere while held */
+.lane.chains,.lane.chains *,.chainpick,.chainpick *,html.holdingchain body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lane.chains img,.chainpick img,[data-pick],[data-pick] img{-webkit-user-drag:none}

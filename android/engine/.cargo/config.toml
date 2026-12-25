@@ -1,0 +1,7 @@
+[env]
+# For tests on Windows, as src-tauri/.cargo/config.toml. (Building for the phone: android/build.sh.)
+LIBCLANG_PATH = { value = "../../tools/libclang/clang/native", relative = true }
+CFLAGS = "-DSECP256K1_STATIC -DENABLE_MODULE_ELLSWIFT=1"
+CXXFLAGS = "-DSECP256K1_STATIC"
+
+# (The phone build puts its output under $ARCADE_ANDROID/target: build-engine.sh sets CARGO_TARGET_DIR.)
