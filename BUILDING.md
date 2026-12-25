@@ -28,7 +28,7 @@ Arcade's. Check Arcade V1 out beside the browser as **`arcade-src/`**:
 git clone <Arcade V1 on Arcade Git: @strawberry/arcade-v1> arcade-src
 ```
 
-Use the Arcade V1 version the release was built against. **0.1.59 was built against Arcade V1 commit `5d4eb096`**
+Use the Arcade V1 version the release was built against. **0.1.60 was built against Arcade V1 commit `5d4eb096`**
 (Arcade V1's main branch, 20 Dec 2026):
 
 ```sh

@@ -1,6 +1,6 @@
 [package]
 name = "arcade-browser"
-version = "0.1.59"
+version = "0.1.60"
 description = "Arcade Browser: an everyday browser with the Arcade mesh and wallet built in"
 edition = "2021"
 license = "MIT"

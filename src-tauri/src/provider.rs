@@ -903,6 +903,8 @@ pub(crate) fn save_allowed(ct: &str, body: &[u8]) -> Result<Option<String>, Stri
                     "list" => 4096,
                     _ => return Err(format!("a page can't write an HDPlay \"{op}\": only a player's save, open or list")),
                 };
+                // (The browser signs it, crate::hdplay::sign_op: room for that unless the page signed it already.)
+                let most = if v.get("sig").is_some() { most } else { most - crate::hdplay::SIG_ROOM };
                 if body.len() > most {
                     return Err(format!("an HDPlay \"{op}\" may be {most} bytes at most; this is {}", body.len()));
                 }

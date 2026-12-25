@@ -398,7 +398,9 @@ fn build(c: &WChain, p: &'static ChainParams, key: &SecretKey, from: &str, to: &
     for w in wants {
         let start = raws.len();
         // (Every id is known once its item is signed, so a later one can name it in the same job.)
-        let w = &Want { body: filled(w, |n| items.get(n).map(|i: &Item| i.id.clone()).unwrap_or_default())?, ..w.clone() };
+        // (An HDPlay op gets its own signature last, by the key that signs its reveal: hdplay::sign_op.)
+        let body = filled(w, |n| items.get(n).map(|i: &Item| i.id.clone()).unwrap_or_default())?;
+        let w = &Want { body: crate::hdplay::sign_op(key, &w.ctype, &body), ..w.clone() };
         // A deploy waits for its name's claim in the same job too.
         let claim = w.hold.as_ref().and_then(|h| wants.iter().position(|x| x.kind == "name" && x.body == h.as_bytes()));
         let after = w.after.iter().copied().chain(claim).filter_map(|n| items.get(n)).map(|i| i.end).max().unwrap_or(0);

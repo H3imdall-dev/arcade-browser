@@ -42,7 +42,7 @@ ARCADE and more, read through the Arcade mesh, with your wallet built in.
 Every release is in [`releases/`](releases/), with `releases/latest.json` naming the newest one. Each release record is
 signed twice by the release key (section 12). Check the file's SHA-256 against the record before installing.
 
-The current release is **0.1.59**, for Windows, Linux (x64 and arm64) and Android.
+The current release is **0.1.60**, for Windows, Linux (x64 and arm64) and Android.
 
 | System | File | Notes |
 |---|---|---|
@@ -451,7 +451,7 @@ over the mesh, not from a web server.
 See **[BUILDING.md](BUILDING.md)**. In short: the browser is [Tauri 2](https://tauri.app) (Rust, with the system's
 web view) on Windows and Linux, and a Kotlin shell around the same Rust engine on Android. It builds against Arcade
 V1's crates (`arcade-chain`, `arcade-wallet`, `arcade-mesh`, `arcade-ledger`, `arcade-msg`), checked out beside it as
-`arcade-src/`. Release 0.1.59 was built against Arcade V1 commit `5d4eb096` (its main branch, 20 Dec 2026).
+`arcade-src/`. Release 0.1.60 was built against Arcade V1 commit `5d4eb096` (its main branch, 20 Dec 2026).
 
 ---
 

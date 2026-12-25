@@ -460,6 +460,13 @@ The rules (anything else is refused with `4000` and the reason):
 - Only clean coins pay for it: coins carrying inscriptions, tokens or Dogemaps are never spent.
 - One sheet at a time, and 5 seconds after each before the next. No auto-approve.
 - The site must be connected, and the player needs a registered Arcade @name.
+- **HDPlay ops** (`"p": "hdplay"`: a player's `save`, `open` or `list`, docs/HDPLAY.md in Arcade V1) may be bigger
+  (a save up to 512 KB, an open 1,024 bytes, a list 4,096). **The browser signs them for the game** (from 0.1.60): it
+  signs the op's text with the key that signs the reveal and puts `,"sig":"…"}` last, as the arcades' HDPlay index
+  wants. Send `JSON.stringify(op)` with no `sig`, and leave about 100 bytes of room for it (an open at most 927 bytes, a
+  list 3,999). An op that already has a `sig` is inscribed as it is. Each signed op is read once, so put a changing
+  field (`ts` or `nonce`) in any op the game may send twice. The Inscribe tab signs HDPlay ops the same way, the
+  creator's included (deploy, series, update…).
 
 ### Saving a game in the browser
 

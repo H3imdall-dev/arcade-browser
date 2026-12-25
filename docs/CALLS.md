@@ -60,7 +60,8 @@ These read Arcade's indexes over the mesh, so they work in Arcade Browser (and A
 ## Arcade only: HDPlay games and their market
 
 For games built on the HDPlay protocol (`@the_wizard/hdplay` on Arcade Git). Dogecoin. Every call takes the game's
-`tag`.
+`tag`. HDPlay ops a page inscribes with `inscribe()` (save, open, list) are signed by the browser, with `sig` last
+(from 0.1.60; see WALLET-API.md, "Saving a game on chain").
 
 | Call | Takes | Gives | Sheet |
 |---|---|---|---|

@@ -36,6 +36,26 @@ pub const READS: &[&str] = &["getItems", "getItem", "getMap", "getUnpaidFees", "
 const SOFT_DUST: u64 = 1_000_000;
 const SINGLE_ANYONECANPAY: u32 = 0x83;
 
+/// The words HDPlay ops are signed under (docs/HDPLAY.md "Signed ops"): a Dogecoin signed message, on every chain.
+pub const SIG_MAGIC: &str = "Dogecoin Signed Message:\n";
+/// What a signature adds to the end of an op: `,"sig":"` and 88 base64 characters and `"`.
+pub const SIG_ROOM: usize = 97;
+
+/// An HDPlay op (JSON with `"p": "hdplay"` and an `op`) with no `sig` of its own, signed as the arcades' index reads it
+/// (docs/HDPLAY.md "Signed ops"): its text signed with `key`, the key that signs the reveal (so the op's signer), and
+/// `,"sig":"<base64>"}` put in place of its last `}`. Anything else is left as it is: other inscriptions, and an op the
+/// page or the user signed already.
+pub fn sign_op(key: &secp256k1::SecretKey, ctype: &str, body: &[u8]) -> Vec<u8> {
+    let json = ctype.trim().to_ascii_lowercase().starts_with("application/json");
+    let Some(t) = std::str::from_utf8(body).ok().filter(|_| json).map(str::trim_end).filter(|t| t.ends_with('}')) else { return body.to_vec() };
+    let Ok(v) = serde_json::from_str::<Value>(t) else { return body.to_vec() };
+    if v["p"] != "hdplay" || !v["op"].is_string() || v.get("sig").is_some() {
+        return body.to_vec();
+    }
+    let sig = arcade_wallet::keys::signmessage(key, SIG_MAGIC, t);
+    format!("{},\"sig\":\"{sig}\"}}", &t[..t.len() - 1]).into_bytes()
+}
+
 /// The smallest fee a listing at `price` carries under a game's settings (`g`: its explorer.hdplay read): none when its
 /// rate is 0, else the rate rounded up and at least its fee_min.
 pub fn least_fee(g: &Value, price: u64) -> u64 {
@@ -638,6 +658,29 @@ pub fn give_request(chain: &str, id: &str, to: &str, pay: Option<(&str, u64)>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An op is signed as the arcades' index checks it (Arcade V1 arcade_ledger::hdplay::signed): the body less its
+    /// `,"sig":"…"}` and with `}` back is the text, signed by the reveal's key as a Dogecoin message.
+    #[test]
+    fn ops_are_signed_last() {
+        let k = secp256k1::SecretKey::from_slice(&[7u8; 32]).unwrap();
+        let addr = arcade_wallet::keys::p2pkh_address(&k.public_key(SECP256K1), 0x1e);
+        let op = "{\"p\":\"hdplay\",\"op\":\"save\",\"tag\":\"dogecraft\",\"map\":\"3.dogemap\",\"rev\":1,\"d\":\"x\"}";
+        for body in [op.to_string(), format!("{op}\n")] {
+            let b = String::from_utf8(sign_op(&k, "application/json", body.as_bytes())).unwrap();
+            let head = b.strip_suffix("\"}").unwrap();
+            let at = head.rfind(",\"sig\":\"").unwrap();
+            let (text, sig) = (format!("{}}}", &head[..at]), &head[at + 8..]);
+            assert_eq!(text, op);
+            assert!(arcade_wallet::keys::verifymessage(&addr, sig, SIG_MAGIC, &text));
+            assert!(b.len() <= op.len() + SIG_ROOM, "{}", b.len() - op.len());
+            assert!(serde_json::from_str::<Value>(&b).is_ok_and(|v| v["sig"].is_string()));
+        }
+        // Not an op, not JSON, or signed already: as it is.
+        for (ct, b) in [("application/json", r#"{"p":"other","op":"save"}"#), ("text/plain", op), ("application/json", r#"{"p":"hdplay","op":"save","sig":"x"}"#)] {
+            assert_eq!(sign_op(&k, ct, b.as_bytes()), b.as_bytes());
+        }
+    }
 
     #[test]
     fn fees() {
