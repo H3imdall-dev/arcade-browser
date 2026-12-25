@@ -14,7 +14,9 @@ const WIN = new URLSearchParams(location.search).get('w') || '';
 const tellFrames = (name) => emit('frames-store', { name, from: ME ? ME.label : '' }).catch(() => {});
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const W3 = 'http://web3.localhost';
+// (The browser's own Web3 pages: Tauri's http://web3.localhost on Windows and Android, web3://localhost on Linux,
+// where this window itself is tauri://localhost.)
+const W3 = location.protocol === 'tauri:' ? 'web3://localhost' : 'http://web3.localhost';
 // The homepage, Arcade Web3 (on any chain): opened at every start, and a favourite by itself.
 const HOME = W3 + '/';
 const isHome = (u) => typeof u === 'string' && /^\/(\?|$)/.test(u.slice(W3.length)) && u.startsWith(W3);

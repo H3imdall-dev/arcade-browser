@@ -42,7 +42,7 @@ ARCADE and more, read through the Arcade mesh, with your wallet built in.
 Every release is in [`releases/`](releases/), with `releases/latest.json` naming the newest one. Each release record is
 signed twice by the release key (section 12). Check the file's SHA-256 against the record before installing.
 
-The current release is **0.1.60**, for Windows, Linux (x64 and arm64) and Android.
+The current release is **0.1.61**, for Windows, Linux (x64 and arm64) and Android.
 
 | System | File | Notes |
 |---|---|---|
@@ -54,6 +54,11 @@ The current release is **0.1.60**, for Windows, Linux (x64 and arm64) and Androi
 
 On Linux the browser tells you when a newer signed release is out and saves the `.deb` to Downloads for you to
 install. On Windows it updates by itself (it can be turned off in Settings).
+
+**Linux needs 3D drawing (OpenGL, GLX)** for video: on a display without it (a plain Xvfb, some remote desktops)
+WebKitGTK 2.52 ends the whole browser when a page such as a YouTube video turns on its accelerated drawing. It's
+WebKitGTK's fault, not the browser's. Software drawing is enough: with Xvfb, start it with `+extension GLX` and
+install `libgl1-mesa-dri libglx-mesa0`.
 
 A phone update keeps your wallet. **Don't uninstall first:** uninstalling an Android app deletes its data, including
 the wallet on the phone. You'd need your 12 words to get it back.
@@ -268,7 +273,7 @@ sites on chain › Use local storage for games**:
 - **See what is saved** lists each site's shelf and lets you clear it.
 
 Games that want saves to follow the player to another device inscribe them on chain instead (`inscribe()`, shown on a
-sheet each time). See HDPlay (`@the_wizard/hdplay` on Arcade Git) for the protocol games use.
+sheet each time). See HDPlay (`docs/HDPLAY.md` in Arcade V1, `@strawberry/arcade-v1` on Arcade Git) for the protocol games use.
 
 ### The Web3 cache
 
@@ -451,7 +456,7 @@ over the mesh, not from a web server.
 See **[BUILDING.md](BUILDING.md)**. In short: the browser is [Tauri 2](https://tauri.app) (Rust, with the system's
 web view) on Windows and Linux, and a Kotlin shell around the same Rust engine on Android. It builds against Arcade
 V1's crates (`arcade-chain`, `arcade-wallet`, `arcade-mesh`, `arcade-ledger`, `arcade-msg`), checked out beside it as
-`arcade-src/`. Release 0.1.60 was built against Arcade V1 commit `5d4eb096` (its main branch, 20 Dec 2026).
+`arcade-src/`. Release 0.1.61 was built against Arcade V1 commit `5d4eb096` (its main branch, 20 Dec 2026).
 
 ---
 

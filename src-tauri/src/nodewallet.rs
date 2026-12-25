@@ -225,7 +225,19 @@ pub fn open(c: &Conf, w: &crate::wallet::Wallet) -> Result<Option<String>, Strin
     };
     drop(v);
     w.unlock_from_node(&stored)?;
-    Ok(tag_of(&rpc(c, "tag.list", json!({}))?))
+    let claimed = tag_of(&rpc(c, "tag.list", json!({}))?);
+    let addrs: Vec<String> = ["arc", "arctest"].iter().filter_map(|k| w.address(k).ok()).collect();
+    Ok(claimed.or_else(|| held(&addrs, |a| rpc(c, "ledger.profile", json!({"address": a})).ok())))
+}
+
+/// The @name one of the wallet's own ARCADE addresses holds on the chain (the arcade's `ledger.profile`), for when
+/// `tag.list` has none: that lists only the claims this arcade sent, not a name from before the chain's start
+/// (block 0) or claimed elsewhere with the same words.
+fn held(addrs: &[String], profile: impl Fn(&str) -> Option<Value>) -> Option<String> {
+    addrs.iter().find_map(|a| {
+        let v = profile(a)?;
+        (v["address"] == a.as_str()).then(|| v["tag"].as_str().filter(|t| !t.is_empty()).map(String::from)).flatten()
+    })
 }
 
 #[cfg(test)]
@@ -277,5 +289,20 @@ mod tests {
         assert_eq!(tag_of(&json!([{"tag": "a", "status": "sent"}, {"tag": "b", "status": "confirmed"}])), Some("b".into()));
         assert_eq!(tag_of(&json!([{"tag": "a", "status": "sent"}])), Some("a".into()));
         assert_eq!(tag_of(&json!([])), None);
+    }
+
+    #[test]
+    fn a_name_on_the_chain_is_found_without_claims() {
+        let addrs = ["Aone".to_string(), "atwo".to_string()];
+        let chain = |a: &str| match a {
+            "Aone" => Some(json!({"address": "Aone", "tag": null})),
+            "atwo" => Some(json!({"address": "atwo", "tag": "heimy"})),
+            _ => None,
+        };
+        assert_eq!(held(&addrs, chain), Some("heimy".into()));
+        assert_eq!(held(&addrs[..1], chain), None);
+        // (An answer about another address, or none at all, names nothing.)
+        assert_eq!(held(&addrs, |_| Some(json!({"address": "other", "tag": "x"}))), None);
+        assert_eq!(held(&addrs, |_| None), None);
     }
 }

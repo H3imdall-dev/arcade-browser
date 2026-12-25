@@ -17,7 +17,31 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::http::{Request, Response};
 
+/// The browser's own pages and the wallet calls, as the web view addresses them: Tauri gives a scheme of ours the form
+/// http://<scheme>.localhost on Windows and Android, and keeps <scheme>://localhost on Linux (and macOS). Everything
+/// that names them takes them from here; the scripts and pages are written with the Windows form and `local` turns
+/// it into this one.
+#[cfg(any(windows, target_os = "android"))]
 pub const ORIGIN: &str = "http://web3.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+pub const ORIGIN: &str = "web3://localhost";
+#[cfg(any(windows, target_os = "android"))]
+pub const WALLET: &str = "http://arcadewallet.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+pub const WALLET: &str = "arcadewallet://localhost";
+
+/// Whether `u` is one of the browser's own Web3 addresses (ORIGIN, on no other port).
+pub fn ours(u: &tauri::Url) -> bool {
+    u.port().is_none() && u.host_str().is_some_and(|h| format!("{}://{h}", u.scheme()) == ORIGIN)
+}
+
+/// Our own script, style or page text, with the Windows form of the two addresses put in this platform's.
+pub fn local(s: &str) -> std::borrow::Cow<'_, str> {
+    if ORIGIN == "http://web3.localhost" {
+        return s.into();
+    }
+    s.replace("http://arcadewallet.localhost", WALLET).replace("http://web3.localhost", ORIGIN).into()
+}
 
 const LOAD_HTML: &str = include_str!("../web3/load.html");
 const PAGE_HTML: &str = include_str!("../web3/page.html");
@@ -388,7 +412,7 @@ pub fn dunes_of(st: &AppState, chain: &str, address: &str) -> Result<Value, Stri
 
 /// Answer one request (on a thread of its own: mesh questions wait).
 pub fn handle(st: &Arc<AppState>, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
-    let r = handle_inner(st, req);
+    let r = localized(req.uri().path().starts_with("/_static/"), handle_inner(st, req));
     // A short plain-text refusal opened as a page of its own (a tab, not a page's own fetch) is shown as our error page:
     // as plain text a phone lays it out 980 wide, and it has no way back.
     let h = |k: &str| req.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
@@ -403,6 +427,26 @@ pub fn handle(st: &Arc<AppState>, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
             _ => "This page couldn't load",
         };
         return error_page(code, title, if why.is_empty() { "No arcade could send it just now." } else { &why });
+    }
+    r
+}
+
+/// On Linux: our own pages (those with OUR_CSP) and files (`ours_file`: /_static/) name the addresses in this
+/// platform's form, and so does every security policy. A page from a chain is never changed.
+fn localized(ours_file: bool, mut r: Response<Vec<u8>>) -> Response<Vec<u8>> {
+    if ORIGIN == "http://web3.localhost" {
+        return r;
+    }
+    let csp = r.headers().get("content-security-policy").and_then(|v| v.to_str().ok()).map(String::from);
+    let text = r.headers().get("content-type").and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("text/"));
+    if text && (ours_file || csp.as_deref() == Some(OUR_CSP)) {
+        if let Ok(s) = std::str::from_utf8(r.body()) {
+            let s = local(s).into_owned();
+            *r.body_mut() = s.into_bytes();
+        }
+    }
+    if let Some(v) = csp.and_then(|c| tauri::http::HeaderValue::from_str(&local(&c)).ok()) {
+        r.headers_mut().insert("content-security-policy", v);
     }
     r
 }
@@ -821,5 +865,25 @@ mod tests {
         assert_eq!(type_by_name("/index.html", ""), "text/html; charset=utf-8");
         assert_eq!(type_by_name("/a.js", "text/plain;charset=utf-8"), "text/javascript; charset=utf-8");
         assert_eq!(type_by_name("/index.html", "text/html;charset=utf-8"), "text/html;charset=utf-8");
+    }
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::*;
+
+    /// The two addresses in this platform's form (http://web3.localhost on Windows, web3://localhost on Linux).
+    #[test]
+    fn our_addresses_for_this_platform() {
+        let u = |s: &str| s.parse::<tauri::Url>().unwrap();
+        assert!(ours(&u(&format!("{ORIGIN}/_welcome"))) && ours(&u(&format!("{ORIGIN}/site/doge/x"))));
+        for no in ["https://web3.localhost/", "http://web3.localhost.evil.example/", "web3://evil/", "http://example.org/", "arcadewallet://localhost/"] {
+            assert!(!ours(&u(no)), "{no}");
+        }
+        assert!(!ours(&u(&format!("{ORIGIN}:8080/"))));
+        assert_eq!(local("fetch('http://arcadewallet.localhost/_ui'); 'http://web3.localhost/'"), format!("fetch('{WALLET}/_ui'); '{ORIGIN}/'"));
+        // Our pages open in a tab; another scheme still doesn't.
+        assert!(crate::parse_url(&format!("{ORIGIN}/_welcome")).is_ok());
+        assert!(crate::parse_url("web3://elsewhere/x").is_err() && crate::parse_url("javascript:1").is_err());
     }
 }

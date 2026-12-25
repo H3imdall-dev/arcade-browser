@@ -28,7 +28,7 @@ Arcade's. Check Arcade V1 out beside the browser as **`arcade-src/`**:
 git clone <Arcade V1 on Arcade Git: @strawberry/arcade-v1> arcade-src
 ```
 
-Use the Arcade V1 version the release was built against. **0.1.60 was built against Arcade V1 commit `5d4eb096`**
+Use the Arcade V1 version the release was built against. **0.1.61 was built against Arcade V1 commit `5d4eb096`**
 (Arcade V1's main branch, 20 Dec 2026):
 
 ```sh
@@ -47,10 +47,11 @@ Arcade's chain database needs **libclang** for its C bindings. The simplest copy
 pip install libclang --target tools/libclang
 ```
 
-`src-tauri/.cargo/config.toml` points `LIBCLANG_PATH` at `tools/libclang/clang/native` and sets the flags Arcade's
-consensus library needs with MSVC (`-DSECP256K1_STATIC -DENABLE_MODULE_ELLSWIFT=1`). Then:
+Point `LIBCLANG_PATH` at it (`src-tauri/.cargo/config.toml` sets the flags Arcade's consensus library needs,
+`-DSECP256K1_STATIC -DENABLE_MODULE_ELLSWIFT=1`). Then:
 
 ```sh
+export LIBCLANG_PATH="$PWD/tools/libclang/clang/native"     # PowerShell: $env:LIBCLANG_PATH = "$PWD\tools\libclang\clang\native"
 npm ci
 npx tauri build            # the installer: src-tauri/target/release/bundle/nsis/
 cd src-tauri && cargo test --release
@@ -64,8 +65,25 @@ npm ci
 CFLAGS="-DSECP256K1_STATIC -DENABLE_MODULE_ELLSWIFT=1" CXXFLAGS="-DSECP256K1_STATIC" npx tauri build --bundles deb
 ```
 
-The `.deb` is in `src-tauri/target/release/bundle/deb/`. (On Linux, `src-tauri/.cargo/config.toml`'s Windows libclang
-path isn't used: the system's clang is found by itself. Remove that line if it gets in the way.)
+The `.deb` is in `src-tauri/target/release/bundle/deb/`. The system's libclang is found by itself (if not:
+`export LIBCLANG_PATH=/usr/lib/llvm-18/lib`).
+
+### Rebuilding a release byte for byte
+
+Each Linux x64 release is built from a clean clone of its commit (`releases/<version>/release.json` names it), so the
+same steps give the same program. `.gitattributes` keeps every text file with Unix line endings on every system,
+since the pages and scripts are built into the program. 0.1.61 was built with:
+
+| | |
+|---|---|
+| System | Ubuntu 24.04.5 (WSL), WebKitGTK `2.52.6-0ubuntu0.24.04.2` |
+| Rust | 1.100.0 (`0ef1bc386 2026-11-09`) |
+| Node.js | 18.19.1 |
+| Arcade V1 | `5d4eb096`, as `arcade-src/` inside the clone |
+| Build path | the clone at `/home/heimy/arcade-browser-linux`, `CARGO_TARGET_DIR=/home/heimy/arcade-browser-linux-target`, cargo's home `/home/heimy/.cargo` |
+
+The paths matter: Rust keeps source paths in the program for its error messages, so a build elsewhere differs in
+those bytes only. Then compare `usr/bin/arcade-browser` inside the `.deb` (`dpkg-deb -x`) with the release's.
 
 ## 4. Linux (arm64)
 

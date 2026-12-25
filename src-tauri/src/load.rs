@@ -235,7 +235,7 @@ pub fn state(st: &Arc<AppState>, q: &serde_json::Map<String, Value>) -> Value {
     let has = |k: &str| q.get(k).is_some_and(|v| v == "1");
     let Ok(url) = tauri::Url::parse(web3::ORIGIN).and_then(|o| o.join(u)) else { return json!({"ready": true}) };
     let k = of(&url);
-    if url.host_str() != Some("web3.localhost") || !on_chain(url.path()) || url.path().contains("..") {
+    if !web3::ours(&url) || !on_chain(url.path()) || url.path().contains("..") {
         return json!({"ready": true});
     }
     if has("again") {
@@ -282,7 +282,7 @@ fn named(k: &str, a: &Answer, seen: &mut HashSet<String>) -> Vec<Want> {
         .filter_map(|(r, picture)| {
             let mut u = base.join(r.trim()).ok()?;
             u.set_fragment(None);
-            let ok = u.scheme() == "http" && u.host_str() == Some("web3.localhost") && on_chain(u.path());
+            let ok = web3::ours(&u) && on_chain(u.path());
             // (The page itself under its other name, "…/" and "…", is no piece.)
             let w = Want { key: of(&u), picture };
             (ok && !w.key.contains("..") && seen.insert(w.key.clone())).then_some(w)

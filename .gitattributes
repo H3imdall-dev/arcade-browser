@@ -1,0 +1,3 @@
+# Unix line endings for every text file, on every system: the pages and scripts are built into the program, so a
+# release rebuilds byte for byte from its commit (BUILDING.md).
+* text=auto eol=lf

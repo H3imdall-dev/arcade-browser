@@ -482,7 +482,7 @@
   // postMessage: {arcade: "propose", kind: "pay" | "mint"} and {arcade: "ask", op}. Here an on-chain page is the whole
   // tab, so nothing is around it: it gets a stand-in parent that takes those to this wallet, and answers come back as
   // V1's do (a message from that parent). Everything is still shown to the user first.
-  if (location.hostname === 'web3.localhost' && /^\/(site|content)\//.test(location.pathname) && window.parent === window) {
+  if (location.href.indexOf('http://web3.localhost/') === 0 && /^\/(site|content)\//.test(location.pathname) && window.parent === window) {
     var fake = { postMessage: function (d) { setTimeout(function () { bridge(d); }, 0); } };
     var answer = function (d) {
       var ev = new Event('message');
@@ -509,7 +509,7 @@
   }
 
   // An on-chain page (a site, an app, an inscription): a small "i" at its top right opens its details in the side panel.
-  if (location.hostname === 'web3.localhost' && /^\/(site|content|app|_\/app|_\/inscription)\//.test(location.pathname)) {
+  if (location.href.indexOf('http://web3.localhost/') === 0 && /^\/(site|content|app|_\/app|_\/inscription)\//.test(location.pathname)) {
     var host = null;
     var draw = function () {
       if (!document.documentElement || (host && host.isConnected)) return;
@@ -537,7 +537,7 @@
 
   // Website logins (passwords.rs): after a login form is sent the browser offers to keep it; on the site's login page
   // its kept login is filled in. Websites only (https), never on-chain pages; the browser decides the rest.
-  var web = location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var web = location.protocol === 'https:' || location.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (web && location.hostname !== 'web3.localhost' && location.hostname !== 'arcadewallet.localhost') {
     var seen = function (el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); };
     var userOf = function (pw) {

@@ -1,6 +1,6 @@
 [package]
 name = "arcade-browser"
-version = "0.1.60"
+version = "0.1.61"
 description = "Arcade Browser: an everyday browser with the Arcade mesh and wallet built in"
 edition = "2021"
 license = "MIT"
@@ -43,6 +43,10 @@ sha1 = "0.10"
 sha2 = "0.10"
 urlencoding = "2"
 ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
+
+# Linux: WebKitGTK's own calls (lib.rs open_schemes), the copy Tauri already uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39.1"

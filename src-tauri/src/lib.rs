@@ -539,7 +539,7 @@ async fn theme_set(app: AppHandle, webview: Webview, chain: Option<String>, txid
     };
     let tabs = s.tabs.lock().unwrap().clone();
     for wv in tabs.iter().filter_map(|t| app.get_webview(t)) {
-        if wv.url().is_ok_and(|u| u.host_str() == Some("web3.localhost") && !["/site/", "/content/", "/app/", "/lib/"].iter().any(|p| u.path().starts_with(p))) {
+        if wv.url().is_ok_and(|u| web3::ours(&u) && !["/site/", "/content/", "/app/", "/lib/"].iter().any(|p| u.path().starts_with(p))) {
             let _ = wv.eval("(()=>{const l=document.getElementById('theme');if(l&&l.tagName==='LINK')l.href='/_static/theme.css?'+Date.now()})()");
         }
     }
@@ -687,6 +687,8 @@ fn parse_url(u: &str) -> Result<tauri::Url, String> {
     let url: tauri::Url = u.parse().map_err(|_| format!("{u} is not an address"))?;
     match url.scheme() {
         "https" | "http" | "file" => Ok(url),
+        // (Our own Web3 pages: web3://localhost on Linux.)
+        _ if web3::ours(&url) => Ok(url),
         _ => Err("only http, https and file addresses open in a tab".into()),
     }
 }
@@ -705,7 +707,7 @@ fn is_picture(r: &tauri::http::Request<Vec<u8>>) -> bool {
 }
 
 fn is_web3(url: &tauri::Url) -> bool {
-    url.host_str() == Some("web3.localhost")
+    web3::ours(url)
 }
 
 /// Tell the frame the tab's title and icon, read from WebView2 itself: a page's own security policy can stop a script
@@ -856,7 +858,7 @@ async fn nft_still(app: AppHandle, webview: Webview, id: String) -> Result<Strin
     let _free = Free;
     let s = st(&app);
     let label = format!("still-{}", s.next_tab.fetch_add(1, Ordering::Relaxed));
-    let url: tauri::Url = format!("http://web3.localhost/content/{id}").parse().map_err(|_| "bad id".to_string())?;
+    let url: tauri::Url = format!("{}/content/{id}", web3::ORIGIN).parse().map_err(|_| "bad id".to_string())?;
     let (tx, rx) = mpsc::channel::<()>();
     let tx = std::sync::Mutex::new(Some(tx));
     let b = web_data(WebviewBuilder::new(&label, WebviewUrl::External(url)))
@@ -869,11 +871,12 @@ async fn nft_still(app: AppHandle, webview: Webview, id: String) -> Result<Strin
                 }
             }
         })
-        .on_navigation(|u| u.host_str() == Some("web3.localhost") || matches!(u.scheme(), "about" | "data" | "blob"))
+        .on_navigation(|u| web3::ours(u) || matches!(u.scheme(), "about" | "data" | "blob"))
         .on_download(|_, _| false)
         .on_new_window(|_, _| NewWindowResponse::Deny);
     let (w, h) = (360.0, 360.0);
     let wv = window(&app)?.add_child(b, LogicalPosition::new(-6000.0, -6000.0), LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+    open_schemes(&wv);
     let close = |wv: &Webview| {
         let _ = wv.close();
     };
@@ -997,7 +1000,7 @@ async fn tab_new(app: AppHandle, webview: Webview, url: String, private: Option<
     let l2 = label.clone();
     let l3 = label.clone();
     let b = web_data(WebviewBuilder::new(&label, WebviewUrl::External(url)))
-        .initialization_script(provider::SCRIPT)
+        .initialization_script(web3::local(provider::SCRIPT))
         .incognito(private)
         // (Files dropped on a page are the page's: without this the window takes them.)
         .disable_drag_drop_handler()
@@ -1024,7 +1027,7 @@ async fn tab_new(app: AppHandle, webview: Webview, url: String, private: Option<
                 return false;
             }
             // (file: pages the user opened, File â†’ Open file; WebView2 itself keeps internet pages from linking to files.)
-            matches!(u.scheme(), "https" | "http" | "about" | "data" | "blob" | "file")
+            matches!(u.scheme(), "https" | "http" | "about" | "data" | "blob" | "file") || web3::ours(u)
         })
         .on_download(move |_wv, ev| {
             match ev {
@@ -1047,7 +1050,7 @@ async fn tab_new(app: AppHandle, webview: Webview, url: String, private: Option<
             NewWindowResponse::Deny
         });
     let l = s.win(&win, |x| x.layout);
-    w.add_child(b, LogicalPosition::new(0.0, l.top), LogicalSize::new(100.0, 100.0)).map_err(|e| e.to_string())?;
+    open_schemes(&w.add_child(b, LogicalPosition::new(0.0, l.top), LogicalSize::new(100.0, 100.0)).map_err(|e| e.to_string())?);
     if let Some(wv) = app.get_webview(&label) {
         watch_icon(&wv);
         watch_panes(&wv);
@@ -1254,6 +1257,7 @@ fn layer_show(app: &AppHandle, webview: &Webview, sheet: bool, (x, y, w, h): (f6
             let b = if sheet { b.transparent(true).background_color(tauri::window::Color(0, 0, 0, 0)) } else { b };
             made = true;
             let wv = webview.window().add_child(b, LogicalPosition::new(x, y), LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+            open_schemes(&wv);
             s.win(&win, |x| *x.layer(sheet).0 = Some(label));
             wv
         }
@@ -1425,8 +1429,9 @@ async fn save_as(app: AppHandle, webview: Webview, tab: String, title: String) -
     let nonce = format!("{:x}{:x}", rand::random::<u64>(), rand::random::<u64>());
     st(&app).saves.put(&tab, &nonce, p);
     let js = format!(
-        "fetch('http://arcadewallet.localhost/_save',{{method:'POST',headers:{{'Content-Type':'text/plain'}},body:JSON.stringify({{nonce:{n},html:'<!DOCTYPE html>\\n'+document.documentElement.outerHTML}})}})",
-        n = serde_json::to_string(&nonce).unwrap_or_default()
+        "fetch('{w}/_save',{{method:'POST',headers:{{'Content-Type':'text/plain'}},body:JSON.stringify({{nonce:{n},html:'<!DOCTYPE html>\\n'+document.documentElement.outerHTML}})}})",
+        n = serde_json::to_string(&nonce).unwrap_or_default(),
+        w = web3::WALLET
     );
     self::tab(&app, &tab)?.eval(&js).map_err(|e| e.to_string())
 }
@@ -1449,7 +1454,7 @@ fn frame_window(app: &AppHandle, label: &str, page: &str, place: Option<(f64, f6
     };
     let w = b.build()?;
     let size = w.inner_size()?.to_logical::<f64>(w.scale_factor()?);
-    w.add_child(web_data(WebviewBuilder::new(frame_of_window(label), WebviewUrl::App(page.into()))).auto_resize(), LogicalPosition::new(0.0, 0.0), size)?;
+    open_schemes(&w.add_child(web_data(WebviewBuilder::new(frame_of_window(label), WebviewUrl::App(page.into()))).auto_resize(), LogicalPosition::new(0.0, 0.0), size)?);
     let h = app.clone();
     let me = label.to_string();
     w.on_window_event(move |e| {
@@ -3037,6 +3042,24 @@ fn work(app: &AppHandle) {
 pub(crate) fn test_dir() -> Option<std::path::PathBuf> {
     static D: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
     D.get_or_init(|| std::env::var_os("ARCADE_BROWSER_TEST_DIR").map(std::path::PathBuf::from).filter(|p| p.is_absolute())).clone()
+}
+
+/// Linux (WebKitGTK): a page may fetch() a scheme of ours only once it is marked CORS-enabled; wry marks them secure,
+/// not that. Without it the window, the Web3 pages and websites can't reach `web3` or the wallet (`arcadewallet`).
+/// (Kept per web view's context: private tabs have one of their own.)
+#[cfg(not(feature = "phone"))]
+fn open_schemes<R: tauri::Runtime>(wv: &tauri::Webview<R>) {
+    #[cfg(target_os = "linux")]
+    let _ = wv.with_webview(|p| {
+        use webkit2gtk::{SecurityManagerExt, WebContextExt, WebViewExt};
+        if let Some(m) = p.inner().context().and_then(|c| c.security_manager()) {
+            for s in ["web3", "arcadewallet"] {
+                m.register_uri_scheme_as_cors_enabled(s);
+            }
+        }
+    });
+    #[cfg(not(target_os = "linux"))]
+    let _ = wv;
 }
 
 /// Its web data, for each view made (none: the usual place).

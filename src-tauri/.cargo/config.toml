@@ -1,7 +1,6 @@
-# Building Arcade's crates on Windows with MSVC.
+# Building Arcade's crates. (libclang, for the chain database's C bindings, is found through LIBCLANG_PATH on
+# Windows, see BUILDING.md, and by itself on Linux.)
 [env]
-# bindgen (the chain database's C bindings) needs libclang: a copy in the project's tools folder (pip "libclang").
-LIBCLANG_PATH = { value = "../tools/libclang/clang/native", relative = true }
 # Arcade's consensus library links secp256k1 statically: without this, MSVC expects it from a DLL.
 CFLAGS = "-DSECP256K1_STATIC -DENABLE_MODULE_ELLSWIFT=1"
 CXXFLAGS = "-DSECP256K1_STATIC"

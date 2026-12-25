@@ -69,7 +69,7 @@ pub fn caller(app: &AppHandle, label: &str, origin_header: Option<&str>) -> Resu
     let wv = app.get_webview(label).ok_or("no such tab")?;
     let url = wv.url().map_err(|e| e.to_string())?;
     let top = url.origin().ascii_serialization();
-    if url.host_str() == Some("web3.localhost") {
+    if crate::web3::ours(&url) {
         let path = url.path().to_string();
         // Our page around an app (web3.rs /_/app): a stranger's page runs in it, so nothing in that tab reaches the
         // wallet or the browser's own controls, whatever its request says of where it comes from.
