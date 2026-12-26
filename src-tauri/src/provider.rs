@@ -566,7 +566,8 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
             if onchain(c) || c.ours {
                 return Err("only websites can be given auto-approve, not on-chain pages".into());
             }
-            if crate::read_store(&st.dir, "settings")["autopay_off"] == json!(true) {
+            // (Off until the user turns it on.)
+            if crate::read_store(&st.dir, "settings")["autopay_off"] != json!(false) {
                 return Err("auto-approve is turned off in this browser (Settings): every payment is asked".into());
             }
             let each = amount_of(if p["each"].is_null() { &p["limit"] } else { &p["each"] })?;
@@ -629,7 +630,7 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
             let plan = st.wallet.plan(&st.mesh, w.key, &outs)?;
             // Within what the user let this site pay by itself (web2 only, coins only, never data or a signature handed back).
             let auto = !sign_only && !proposal && !was_locked && !onchain(c) && !c.ours && !outs.iter().any(|(t, _)| t.starts_with("data:"))
-                && crate::read_store(&st.dir, "settings")["autopay_off"] != json!(true)
+                && crate::read_store(&st.dir, "settings")["autopay_off"] == json!(false)
                 && st.autopay.take(&c.origin, w.key, plan.sent + plan.fee);
             let shown: Vec<Value> = outs
                 .iter()
