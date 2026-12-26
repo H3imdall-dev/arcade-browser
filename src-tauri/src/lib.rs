@@ -52,6 +52,8 @@ mod theme;
 mod update;
 mod vault;
 mod wallet;
+#[cfg(not(feature = "phone"))]
+mod watch;
 mod web3;
 mod w3cache;
 
@@ -1054,7 +1056,9 @@ async fn tab_new(app: AppHandle, webview: Webview, url: String, private: Option<
             NewWindowResponse::Deny
         });
     let l = s.win(&win, |x| x.layout);
+    watch::step("tab: making");
     open_schemes(&w.add_child(b, LogicalPosition::new(0.0, l.top), LogicalSize::new(100.0, 100.0)).map_err(|e| e.to_string())?);
+    watch::step("tab: made");
     if let Some(wv) = app.get_webview(&label) {
         watch_icon(&wv);
         watch_panes(&wv);
@@ -1251,7 +1255,9 @@ fn layer_ready(app: &AppHandle, webview: &Webview, sheet: bool, (x, y, w, h): (f
     let b = web_data(WebviewBuilder::new(&label, WebviewUrl::App(format!("{page}?c={}", webview.label()).into()))).focused(focus);
     // (The sheets' layer is see-through around their rounded corners: only the sheets show over the page.)
     let b = if sheet { b.transparent(true).background_color(tauri::window::Color(0, 0, 0, 0)) } else { b };
+    watch::step(if sheet { "sheets: making" } else { "menu layer: making" });
     let wv = webview.window().add_child(b, LogicalPosition::new(x, y), LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+    watch::step("layer: made");
     open_schemes(&wv);
     s.win(&win, |x| *x.layer(sheet).0 = Some(label));
     Ok((wv, true))
@@ -1346,6 +1352,7 @@ fn layer_hide(app: &AppHandle, webview: &Webview, sheet: bool, gen: Option<u64>)
         }
         l.clone()
     });
+    watch::step("layer: hiding");
     if let Some(wv) = pop.and_then(|l| app.get_webview(&l)) {
         let _ = wv.hide();
     }
@@ -1358,6 +1365,7 @@ fn layer_hide(app: &AppHandle, webview: &Webview, sheet: bool, gen: Option<u64>)
 async fn tab_close(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
     chrome_only(&webview)?;
     let win = webview.window().label().to_string();
+    watch::step("tab: closing");
     forget_tab(&app, &tab);
     if let Ok(wv) = self::tab(&app, &tab) {
         let _ = wv.close();
@@ -3202,6 +3210,7 @@ pub fn run() {
                 use std::os::unix::fs::PermissionsExt;
                 let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
             }
+            watch::start(app.handle(), &dir);
             // (The node's wallet, when it's turned on: a profile of its own.)
             let state = engine(nodewallet::profile_dir(dir));
             app.manage(state);

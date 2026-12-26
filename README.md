@@ -370,6 +370,7 @@ Everything is kept in the browser's own folder: on Windows, `%APPDATA%\com.arcad
 | Saved passwords | encrypted, unlocked with the wallet |
 | Messages | sealed: only the people they're for can read them |
 | Favourites, history, settings, connected sites, auto-approve limits | plain files in the folder (history isn't kept in private tabs) |
+| `freeze.log` (computers) | only if the window stops answering or the browser stops by itself: the time, and the last steps by fixed names ("tab: making"). Never an address or anything typed, and never sent |
 | Your @name's proof, the mesh identity of this browser | files in the folder (the mesh identity isn't your wallet key) |
 | Game and site saves (unless turned off) | one file per site, in `saves` |
 | Inscription jobs | in `jobs`, so a job carries on if the browser closes |
