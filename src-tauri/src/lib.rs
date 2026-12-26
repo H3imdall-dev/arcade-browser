@@ -2957,6 +2957,16 @@ fn cache_clear(app: AppHandle, webview: Webview) -> Result<Value, String> {
     Ok(w3cache::state(&dir))
 }
 
+/// The freeze log as it is now (watch.rs; Settings, "Developer: freeze log").
+#[tauri::command]
+fn freeze_log_read(app: AppHandle, webview: Webview) -> Result<String, String> {
+    chrome_only(&webview)?;
+    #[cfg(not(feature = "phone"))]
+    return Ok(watch::read(&st(&app).dir));
+    #[cfg(feature = "phone")]
+    return { let _ = app; Ok(String::new()) };
+}
+
 /// What sites and games on a chain saved here (saves.rs).
 #[tauri::command]
 fn saves_list(app: AppHandle, webview: Webview) -> Result<Value, String> {
@@ -3210,7 +3220,10 @@ pub fn run() {
                 use std::os::unix::fs::PermissionsExt;
                 let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
             }
-            watch::start(app.handle(), &dir);
+            // (Only when a developer turned it on in Settings: off by default, read at start.)
+            if read_store(&dir, "settings")["freeze_log"] == json!(true) {
+                watch::start(app.handle(), &dir);
+            }
             // (The node's wallet, when it's turned on: a profile of its own.)
             let state = engine(nodewallet::profile_dir(dir));
             app.manage(state);
@@ -3224,7 +3237,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             tab_new, tab_show, tab_ratio, tab_mute, win_full, frame_over, tab_close, tab_go, tab_do, tab_zoom, tab_find, devtools_dock, fav_icon, layout, save_as, theme_state, theme_set, store_get, store_put, mesh_status,
             mesh_set_peers, mesh_set_dev, relay_state, relay_set, node_wallet_get, node_wallet_set, arcade_id_state, arcade_id_start, arcade_id_poll, arcade_id_cancel, arcade_id_prove, arcade_id_forget, update_state, update_check, update_now, background_set, default_browser, links_take, mesh_set_local, mesh_x, pop_show, pop_make, pop_hide, sheet_show, sheet_hide, open_file, open_test_page, win_drag, win_detach, win_adopted, sessions_left, cache_state, cache_set, cache_clear, wallet_tag_check, wallet_first_arcade, wallet_claim_tag, wallet_state, wallet_new_words, wallet_import, wallet_unlock, wallet_lock, wallet_lock_after, wallet_forget,
-            saves_list, saves_forget, wallet_addresses, wallet_balance, wallet_balances, wallet_add, wallet_drop, people_state, people_suggested, people_search, people_follow, msg, profile_state, glance_get, glance_keep, glance_balance, glance_profile, wallet_pending, wallet_pending_words, wallet_pending_save, t20_review, t20_go, t20_list, profile_publish, profile_addresses, profile_hide, profile_picture, wallet_send, wallet_split_coins, wallet_split, wallet_kinds, wallet_set_kind, wallet_resolve, wallet_give, wallet_give_send, hold_texts, hold_dunes, wallet_set_tag, approve, grants_list, grants_revoke, autopay_list, autopay_off, pw_list, pw_forget, pw_never, pw_state, nft_still
+            saves_list, saves_forget, freeze_log_read, wallet_addresses, wallet_balance, wallet_balances, wallet_add, wallet_drop, people_state, people_suggested, people_search, people_follow, msg, profile_state, glance_get, glance_keep, glance_balance, glance_profile, wallet_pending, wallet_pending_words, wallet_pending_save, t20_review, t20_go, t20_list, profile_publish, profile_addresses, profile_hide, profile_picture, wallet_send, wallet_split_coins, wallet_split, wallet_kinds, wallet_set_kind, wallet_resolve, wallet_give, wallet_give_send, hold_texts, hold_dunes, wallet_set_tag, approve, grants_list, grants_revoke, autopay_list, autopay_off, pw_list, pw_forget, pw_never, pw_state, nft_still
         ])
         .run(tauri::generate_context!())
         .expect("error while running Arcade Browser");

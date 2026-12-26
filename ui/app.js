@@ -2529,6 +2529,9 @@ function sideMarkup(b) {
       <textarea class="field" id="peers">${esc((m.peers || []).join('\n'))}</textarea><button class="btn" data-act="peers">Save and reconnect</button></div>
       <div class="sec"><h4>Developer: one arcade only</h4><div class="muted">For testing a build of Arcade: the browser links to this arcade and no other (it still needs a registered @name). Empty: the mesh as usual. Takes effect when the browser starts again.${m.dev_now ? ' <b>On now.</b>' : ''}</div>
       <input class="field mono" id="dev_arcade" placeholder="127.0.0.1:8421" value="${esc(m.dev_arcade || '')}"><button class="btn grey" data-act="devarcade">Save</button></div>
+      ${window.PHONE ? '' : `<div class="sec"><h4>Developer: freeze log</h4><label class="muted"><input type="checkbox" id="s_freezelog" ${S.settings.freeze_log === true ? 'checked' : ''}> Record a freeze log: if the window stops answering, or the browser stops by itself, its last steps are written to freeze.log</label>
+      <div class="muted">For testing your sites and the browser. Off by default. Steps have fixed names (“tab: making”): never an address, a page or anything typed, and the log is never sent anywhere. Takes effect when the browser starts again.</div>
+      <button class="btn grey" data-act="freezelog">Show the log</button><pre class="mono" id="freezelog_text" style="white-space:pre-wrap;max-height:240px;overflow:auto" hidden></pre></div>`}
       ${window.PHONE ? '' : arcadeIdHtml(m.node_wallet, m.arcade_id)}
       ${lookHtml()}
       ${relayHtml()}
@@ -2969,6 +2972,10 @@ async function act(what, el) {
         if (!(await ask('Log out of ARCADE ID?', 'The browser forgets the pairing and the proof the Arcade app signed. To stop the app taking requests from it, unpair it in the Arcade app too.', 'Log out'))) return;
         AID.st = null; await invoke('arcade_id_forget'); AID.msg = 'Logged out.'; return aidLoad();
       }
+      case 'freezelog': {
+        const t = await invoke('freeze_log_read'), box = document.getElementById('freezelog_text');
+        box.textContent = t || 'No freeze has been logged.'; box.hidden = false; return;
+      }
       case 'devarcade': {
         const at = v('dev_arcade').trim();
         await invoke('mesh_set_dev', { at });
@@ -3004,6 +3011,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 's_every') { S.settings.check_min = +e.target.value; saveSettings(); toast(`Balances are checked every ${e.target.value} minute${e.target.value === '1' ? '' : 's'}`); return; }
   if (e.target.id === 's_pwoff') { S.settings.pw_off = !e.target.checked; saveSettings(); toast(e.target.checked ? 'The browser offers to keep your website logins' : 'The browser won’t offer to keep logins. Saved ones are still filled in'); return; }
   if (e.target.id === 's_autopay') { S.settings.autopay_off = !e.target.checked; saveSettings(); toast(e.target.checked ? 'Sites you allow can take small payments by themselves' : 'Auto-approve is off: every payment is asked'); return renderSide(); }
+  if (e.target.id === 's_freezelog') { S.settings.freeze_log = e.target.checked; saveSettings(); toast(e.target.checked ? 'The freeze log starts when the browser starts again' : 'The freeze log stops when the browser starts again'); return; }
   if (e.target.id === 's_saves') { S.settings.saves = e.target.checked; saveSettings(); toast(e.target.checked ? 'Games and sites on chain can save here. Reload one that is open' : 'Saving is off. What is saved stays until you delete it'); return; }
   if (e.target.id === 's_autoup') { S.settings.auto_update = e.target.checked; if (UPD.st) UPD.st.auto = e.target.checked; saveSettings(); return; }
   if (e.target.id === 's_relay' || e.target.id === 's_relay_data' || e.target.id === 's_relay_router') {

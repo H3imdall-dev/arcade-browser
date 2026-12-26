@@ -20,7 +20,11 @@ static FILE: OnceLock<PathBuf> = OnceLock::new();
 
 /// A step of the window's work, by its fixed name.
 pub fn step(what: &'static str) {
-    // (Never waits: a step isn't worth holding anything up for.)
+    // (Only while the freeze log is on: Settings, "Developer: freeze log". Never waits: a step isn't worth holding
+    // anything up for.)
+    if FILE.get().is_none() {
+        return;
+    }
     if let Ok(mut s) = STEPS.try_lock() {
         if s.len() == KEPT {
             s.pop_front();
@@ -45,7 +49,13 @@ fn write(path: &Path, what: &str, steps: &str) {
     }
 }
 
-/// From the start of the browser: a panic's place in the code is logged, and a window that doesn't answer.
+/// The log as it is now, for Settings (empty when there is none).
+pub fn read(dir: &Path) -> String {
+    std::fs::read_to_string(dir.join("freeze.log")).unwrap_or_default()
+}
+
+/// From the start of the browser, when the freeze log is turned on (Settings, "Developer: freeze log"; off by
+/// default): a panic's place in the code is logged, and a window that doesn't answer.
 pub fn start(app: &AppHandle, dir: &Path) {
     if FILE.set(dir.join("freeze.log")).is_err() {
         return;
@@ -94,9 +104,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_log_has_the_last_steps_and_starts_again_when_big() {
+    fn off_keeps_nothing_on_has_the_last_steps_and_starts_again_when_big() {
         let f = std::env::temp_dir().join(format!("arcade-freeze-{}.log", std::process::id()));
         let _ = std::fs::remove_file(&f);
+        // Off (the default): nothing is kept.
+        step("before it is on");
+        assert!(STEPS.lock().unwrap().is_empty());
+        // On.
+        FILE.set(f.clone()).unwrap();
         for _ in 0..KEPT + 5 {
             step("test step");
         }
