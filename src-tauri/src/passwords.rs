@@ -37,7 +37,19 @@ impl Login {
 
 /// Whether a page's origin may have logins kept: an https website (localhost on http too, for testing one's own site).
 pub fn allowed(origin: &str) -> bool {
-    origin.starts_with("https://") || origin.starts_with("http://localhost") || origin.starts_with("http://127.0.0.1")
+    // (The host itself, never a name that merely begins with it: http://localhost.example.com is a website. Security
+    // review AB-14.)
+    let Ok(u) = tauri::Url::parse(origin) else { return false };
+    match u.scheme() {
+        "https" => u.host_str().is_some(),
+        "http" => matches!(u.host_str(), Some("localhost") | Some("127.0.0.1")),
+        _ => false,
+    }
+}
+
+/// The user names of the logins kept for `origin` (to offer them, before any password is given to the page).
+pub fn users_for(list: &[Login], origin: &str) -> Vec<String> {
+    list.iter().filter(|l| l.origin == origin).take(5).map(|l| l.user.clone()).collect()
 }
 
 pub fn load(dir: &Path, key: &[u8; 32]) -> Result<Vec<Login>, String> {
@@ -136,6 +148,16 @@ pub fn for_site(list: &[Login], origin: &str) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logins_are_kept_for_real_sites_only() {
+        for ok in ["https://example.com", "http://localhost:8080", "http://127.0.0.1:3000", "http://localhost"] {
+            assert!(allowed(ok), "{ok}");
+        }
+        for bad in ["http://localhost.evil.com", "http://127.0.0.1.evil.com", "http://example.com", "web3://milk.doge", "null", ""] {
+            assert!(!allowed(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn logins_are_kept_encrypted_per_site_and_forgotten() {

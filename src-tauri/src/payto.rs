@@ -5,8 +5,9 @@
 //! - a plain word (milk) is tried with the chain's own endings (milk.doge, milk.dogecoin, …) and as an @name;
 //! - an @name pays the address its holder has proven, or claimed it from, on that chain; with neither, the chain's names of
 //!   that word are tried, and the user is told it was found that way: it may be someone else's.
-//! Different wallets found: the user picks. One arcade's index answers (another is tried only when it can't), and the user is
-//! shown the address and told to check it: what the index holds is not asked again before the payment.
+//! Different wallets found: the user picks. Up to three arcades are asked and at least two must give the same address, or
+//! nothing is paid (security review AB-10); the user is still shown the address and told to check it, and warned when a
+//! name leads somewhere else than the last time it was paid.
 
 use crate::mesh::Mesh;
 use crate::{rebuild, wallet};
@@ -89,26 +90,46 @@ struct Look<'a> {
 type Holder = Result<Option<String>, String>;
 
 impl Look<'_> {
+    /// What up to three arcades say an explorer read `cmd` gives (`pick`: the address in an answer, or None): only when
+    /// at least two answered, and every one that answered said the same.
+    fn agreed(&self, chain: &str, cmd: &str, req: Value, pick: impl Fn(&Value) -> Option<String>) -> Holder {
+        let ask = json!({"do": "x", "chain": chain, "cmd": cmd, "req": req});
+        let (mut said, mut why): (Vec<Option<String>>, Option<String>) = (Vec::new(), None);
+        for (_, r) in self.mesh.each(&ask, &[], 3) {
+            match r.and_then(|r| r.json()) {
+                Ok(v) if v["scanning"] == true => why = Some(format!("arcades are still reading the names on {}: try again soon", self.c.name)),
+                Ok(v) => said.push(pick(&v)),
+                Err(e) => match none(e) {
+                    Ok(_) => said.push(None),
+                    Err(e) => why = Some(e),
+                },
+            }
+        }
+        if said.windows(2).any(|w| w[0] != w[1]) {
+            return Err("the arcades asked don't agree on which wallet that name leads to, so nothing is paid: ask them for their address and paste it".into());
+        }
+        if said.len() < 2 {
+            return Err(match why {
+                Some(e) if said.is_empty() => e,
+                _ => "only one arcade could look that name up just now, and a name is paid only when two agree: try again in a moment, or paste the address".into(),
+            });
+        }
+        Ok(said.swap_remove(0))
+    }
+
     /// Who holds name `n` (with its ending) on this chain.
     fn name(&self, n: &str) -> Holder {
-        let v = match self.mesh.x(self.c.key, "explorer.site", json!({"name": n})) {
-            Ok(v) => v,
-            Err(e) => return none(e).map_err(|e| self.plain(e)),
-        };
-        match v["holder"].as_str().filter(|h| !h.is_empty()) {
-            Some(h) => self.paid(h).map(Some),
-            None if v["scanning"] == true => Err(format!("arcades are still reading the names on {}: try again soon", self.c.name)),
-            None => Ok(None),
-        }
+        let held = self.agreed(self.c.key, "explorer.site", json!({"name": n}), |v| v["holder"].as_str().filter(|h| !h.is_empty()).map(String::from)).map_err(|e| self.plain(e))?;
+        held.map(|h| self.paid(&h)).transpose()
     }
 
     /// Where @`t` is paid on this chain: the address its ARCADE holder proved here, and the one that claimed the same @name on
     /// this chain itself (two people may have it: then there are two).
     fn tag(&self, t: &str) -> Result<Vec<String>, String> {
         let chain = self.c.key;
-        let mut said = vec![self.mesh.x(chain, "explorer.tag", json!({"tag": t, "own_chain": true})).map(|v| v["home_address"].as_str().filter(|_| v["chain"] == chain).map(String::from)).or_else(none)];
+        let mut said = vec![self.agreed(chain, "explorer.tag", json!({"tag": t, "own_chain": true}), |v| v["home_address"].as_str().filter(|_| v["chain"] == chain).map(String::from))];
         if chain != CARDS {
-            said.insert(0, self.mesh.x(CARDS, "explorer.arc_ledger", json!({"op": "a_profile", "args": {"tag": t}})).map(|v| proven(&v, t, chain)).or_else(none));
+            said.insert(0, self.agreed(CARDS, "explorer.arc_ledger", json!({"op": "a_profile", "args": {"tag": t}}), |v| proven(v, t, chain)));
         }
         let mut got: Vec<String> = Vec::new();
         for a in said.iter().flatten().flatten() {
@@ -180,7 +201,8 @@ fn wallets(found: Vec<(String, String)>) -> Vec<(String, String)> {
 
 /// {address, kind: "address" | "name", name, note}: where a payment on `chain` to `to` goes; or {options: [{name, address,
 /// own}]} when more than one wallet has such a name. `own`: this wallet's address there.
-pub fn resolve(mesh: &Mesh, own: Option<String>, chain: &str, to: &str) -> Result<Value, String> {
+/// `seen`: the browser's folder, where the address each name was last paid at is kept (None: nothing kept, as in tests).
+pub fn resolve(mesh: &Mesh, own: Option<String>, chain: &str, to: &str, seen: Option<&std::path::Path>) -> Result<Value, String> {
     let c = wallet::chain(chain).ok_or("not a chain this wallet has")?;
     let p = wallet::tx_params(c).ok_or("not a chain the browser sends on")?;
     let l = Look { mesh, c, p };
@@ -212,9 +234,31 @@ pub fn resolve(mesh: &Mesh, own: Option<String>, chain: &str, to: &str) -> Resul
     }
     match &wallets(found)[..] {
         [] => Err(why.unwrap_or_else(|| format!("no wallet on {} holds {tried}", c.name))),
-        [(n, a)] => Ok(json!({"address": a, "kind": "name", "name": n, "own": mine(a), "note": note})),
+        [(n, a)] => {
+            let note = match (changed(seen, chain, n, a), note) {
+                (Some(was), note) => Some(format!("Last time {n} led to {was}: it now leads to a different wallet. Check with them before you send.{}", note.map(|x| format!(" {x}")).unwrap_or_default())),
+                (None, note) => note,
+            };
+            Ok(json!({"address": a, "kind": "name", "name": n, "own": mine(a), "note": note}))
+        }
         many => Ok(json!({"options": many.iter().map(|(n, a)| json!({"name": n, "address": a, "own": mine(a), "note": note})).collect::<Vec<_>>()})),
     }
+}
+
+/// The address name `n` on `chain` led to before, when it isn't `a` now; and `a` kept as where it leads.
+fn changed(seen: Option<&std::path::Path>, chain: &str, n: &str, a: &str) -> Option<String> {
+    let dir = seen?;
+    let mut v = crate::read_store(dir, "payto_seen");
+    if !v.is_object() {
+        v = json!({});
+    }
+    let was = v[chain][n].as_str().filter(|w| *w != a).map(String::from);
+    if !v[chain].is_object() {
+        v[chain] = json!({});
+    }
+    v[chain][n] = json!(a);
+    let _ = crate::write_store(dir, "payto_seen", &v);
+    was
 }
 
 fn all(chain: &str, w: &str) -> String {

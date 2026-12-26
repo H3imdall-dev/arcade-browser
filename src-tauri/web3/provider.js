@@ -3,8 +3,12 @@
 (function () {
   if (window.arcade || window.top !== window) return;
   var base = 'http://arcadewallet.localhost/';
+  // This tab's wallet key: put in by the browser, kept here in the top frame only. A frame inside the page never has
+  // it, so it can't use the wallet as the page (security review AB-05). The page's own fetch, taken before the page runs.
+  var KEY = '__ARCADE_TAB_KEY__', wfetch = window.fetch.bind(window);
+  function to(method) { return base + method + '?t=' + KEY; }
   function call(method, params) {
-    return fetch(base + method, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(params || {}) })
+    return wfetch(to(method), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(params || {}) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.error) { var e = new Error(j.error); e.code = j.code; if (j.reason) e.reason = j.reason; throw e; }
@@ -465,7 +469,7 @@
     window.addEventListener('pagehide', function () {
       for (var k in rooms) {
         var s = rooms[k]._seat;
-        if (s) try { fetch(base + 'rt_leave', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ pid: pid, seat: s }) }); } catch (e) {}
+        if (s) try { wfetch(to('rt_leave'), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ pid: pid, seat: s }) }); } catch (e) {}
       }
     });
     var no = function () { return Promise.resolve({ ok: false, error: 'not in Arcade Browser yet' }); };
@@ -526,7 +530,7 @@
       b.onmouseleave = function () { put(b, { opacity: '.75' }); };
       b.onclick = function (e) {
         e.stopPropagation();
-        fetch(base + '_info', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' }).catch(function () {});
+        wfetch(to('_info'), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' }).catch(function () {});
       };
       (host.attachShadow ? host.attachShadow({ mode: 'closed' }) : host).appendChild(b);
       document.documentElement.appendChild(host);
@@ -559,7 +563,7 @@
       var key = (u ? u.value : '') + '\n' + pw.value;
       if (key === lastOffer) return;
       lastOffer = key;
-      try { fetch(base + '_pw_offer', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ user: u ? u.value : '', pass: pw.value }) }).catch(function () {}); } catch (e) {}
+      try { wfetch(to('_pw_offer'), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ user: u ? u.value : '', pass: pw.value }) }).catch(function () {}); } catch (e) {}
     };
     document.addEventListener('submit', function (e) { offer(e.target); }, true);
     document.addEventListener('click', function (e) {
@@ -575,19 +579,48 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     };
-    var asked = false;
+    // A saved login is never filled in by itself: a small box by the form offers it (closed to the page's own code),
+    // and only the user's own click on it fills the form (security review AB-14).
+    var asked = false, attach = Element.prototype.attachShadow, mk = document.createElement.bind(document);
+    var offerBox = function (pw, user, locked) {
+      var host = mk('arcade-login'), root = attach.call(host, { mode: 'closed' });
+      var r = pw.getBoundingClientRect();
+      host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:' + Math.max(4, Math.min(r.left, innerWidth - 300)) + 'px;top:' + Math.min(r.bottom + 6, innerHeight - 60) + 'px';
+      var box = mk('div'), what = mk('div'), who = mk('b'), ok = mk('button'), no = mk('button');
+      box.style.cssText = 'font:13px system-ui,sans-serif;color:#eee;background:#1d2130;border:1px solid #3a4156;border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px #0008;max-width:280px';
+      what.textContent = 'Log in with saved details';
+      who.textContent = user || (locked ? '(unlock the wallet to fill it in)' : '');
+      who.style.cssText = 'display:block;margin:4px 0 8px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      ok.textContent = 'OK'; no.textContent = 'Not now';
+      ok.style.cssText = 'font:inherit;background:#e0b23a;color:#111;border:0;border-radius:7px;padding:5px 14px;margin-right:6px;cursor:pointer';
+      no.style.cssText = 'font:inherit;background:transparent;color:#bbb;border:1px solid #555;border-radius:7px;padding:5px 10px;cursor:pointer';
+      box.append(what, who, ok, no); root.append(box);
+      var shut = function () { host.remove(); };
+      no.addEventListener('click', shut);
+      ok.addEventListener('click', function (e) {
+        if (!e.isTrusted) return; // (only the user's own click)
+        shut();
+        call('_pw_fill').then(function (r) {
+          var l = r && r.logins && (r.logins.filter(function (x) { return x.user === user; })[0] || r.logins[0]);
+          if (!l || !pw.isConnected) return;
+          var u = userOf(pw);
+          if (u && l.user) setVal(u, l.user);
+          setVal(pw, l.pass);
+          lastOffer = (l.user || '') + '\n' + l.pass;
+        }).catch(function () {});
+      });
+      (document.body || document.documentElement).appendChild(host);
+      setTimeout(shut, 60000);
+    };
     var fill = function () {
       if (asked) return;
       var pw = Array.prototype.filter.call(document.querySelectorAll('input[type=password]'), function (i) { return seen(i) && !/new-password/i.test(i.autocomplete || ''); })[0];
       if (!pw) return;
       asked = true;
-      call('_pw_fill').then(function (r) {
-        var l = r && r.logins && r.logins[0];
-        if (!l || pw.value) return;
-        var u = userOf(pw);
-        if (u && !u.value && l.user) setVal(u, l.user);
-        setVal(pw, l.pass);
-        lastOffer = (l.user || '') + '\n' + l.pass;
+      call('_pw_users').then(function (r) {
+        var u = r && r.users && r.users[0];
+        if (u == null || pw.value) return;
+        offerBox(pw, u, !!r.locked);
       }).catch(function () {});
     };
     document.addEventListener('DOMContentLoaded', fill);
@@ -598,15 +631,17 @@
 
   // A click on the page closes the browser's open menu or suggestions (they are drawn above the page). At most once a second.
   var poked = 0;
-  window.addEventListener('pointerdown', function () {
+  window.addEventListener('pointerdown', function (e) {
+    if (!e.isTrusted) return;
     var now = Date.now();
     if (now - poked < 1000) return;
     poked = now;
-    fetch(base + '_key', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"key":"pointer"}' }).catch(function () {});
+    wfetch(to('_key'), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"key":"pointer"}' }).catch(function () {});
   }, true);
 
   // The browser's own shortcuts work while a page has the keyboard.
   window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return; // (a key press made up by the page isn't passed on)
     var k = (e.key || '').toLowerCase(), c = e.ctrlKey || e.metaKey, s = null;
     if (c && e.shiftKey && (k === 'n' || k === 'b' || k === 't')) s = 'ctrl+shift+' + k;
     else if (c && !e.altKey && ['t', 'w', 'l', 'd', 's', 'o', 'f', 'h', 'j', 'tab', 'p'].indexOf(k) >= 0) s = (e.shiftKey && k === 'tab' ? 'ctrl+shift+' : 'ctrl+') + k;
@@ -614,6 +649,6 @@
     if (!s) return;
     e.preventDefault();
     e.stopPropagation();
-    fetch(base + '_key', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: s }) }).catch(function () {});
+    wfetch(to('_key'), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: s }) }).catch(function () {});
   }, true);
 })();

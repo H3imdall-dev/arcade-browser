@@ -212,6 +212,31 @@ struct Known {
     id: String,
     tag: String,
     at: u64,
+    /// Its @name confirmed by two other arcades, or an arcade built in or chosen by the user (security review AB-04).
+    /// Arcades kept by versions before 0.1.62 were checked by themselves only, so they start unconfirmed.
+    #[serde(default)]
+    ok: bool,
+}
+
+/// How many arcades of one network range (an IPv4 /16, an IPv6 /32, a wss host's domain) the book keeps: one party with
+/// many addresses can't fill it (AB-04).
+const PER_RANGE: usize = 2;
+/// Other arcades that must say an @name is the one an arcade told of by others signed with.
+const CONFIRMS: usize = 2;
+
+/// The network range of an arcade's address.
+fn range_of(addr: &str) -> String {
+    if let Some(h) = addr.strip_prefix("wss://") {
+        let host = h.split(['/', ':']).next().unwrap_or("");
+        let parts: Vec<&str> = host.rsplit('.').take(2).collect();
+        return format!("wss:{}", parts.into_iter().rev().collect::<Vec<_>>().join("."));
+    }
+    let host = addr.rsplit_once(':').map_or(addr, |(h, _)| h).trim_start_matches('[').trim_end_matches(']');
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v)) => format!("{}.{}", v.octets()[0], v.octets()[1]),
+        Ok(std::net::IpAddr::V6(v)) => format!("{:x}:{:x}", v.segments()[0], v.segments()[1]),
+        Err(_) => host.to_string(),
+    }
 }
 
 /// The arcades this browser knows of: addresses only.
@@ -279,16 +304,36 @@ impl Book {
         }
     }
 
-    fn named(&mut self, addr: &str, id: &str, tag: &str) {
+    /// An arcade whose @name holds. One already in the book goes first (the last linked first); a new one goes last,
+    /// and only while its network range has fewer than PER_RANGE others here (AB-04). `ok`: confirmed (see Known).
+    fn named(&mut self, addr: &str, id: &str, tag: &str, ok: bool) {
         // The arcade on this computer is only ever the user's choice (`use_local`): remembered here, it would be linked
         // to again with that off.
         if LOCAL.contains(&addr) {
             return;
         }
+        let was = self.known.iter().position(|k| k.id == id || k.addr == addr);
+        let ok = ok || was.is_some_and(|i| self.known[i].ok && self.known[i].id == id && self.known[i].tag == tag);
         self.known.retain(|k| k.id != id && k.addr != addr);
-        self.known.insert(0, Known { addr: addr.into(), id: id.into(), tag: tag.into(), at: now() });
+        let k = Known { addr: addr.into(), id: id.into(), tag: tag.into(), at: now(), ok };
+        if was.is_some() {
+            self.known.insert(0, k);
+        } else {
+            let r = range_of(addr);
+            if self.known.iter().filter(|k| range_of(&k.addr) == r).count() >= PER_RANGE || self.known.len() >= KNOWN_MOST {
+                return;
+            }
+            self.known.push(k);
+        }
+        // (Confirmed ones are tried first.)
+        self.known.sort_by_key(|k| !k.ok);
         self.known.truncate(KNOWN_MOST);
         self.save();
+    }
+
+    /// Whether arcade `id` at `addr` is in the book, confirmed, with @`tag`.
+    fn confirmed(&self, id: &str, tag: &str) -> bool {
+        self.known.iter().any(|k| k.ok && k.id == id && k.tag == tag)
     }
 
     fn save(&self) {
@@ -716,8 +761,11 @@ impl Mesh {
             steps.push(LOCAL.iter().map(|a| a.to_string()).collect());
         }
         steps.extend(self.extra.lock().unwrap().iter().map(|a| vec![a.clone()]));
-        steps.extend(self.book.lock().unwrap().known.chunks(3).map(|c| c.iter().map(|k| k.addr.clone()).collect()));
+        // Confirmed arcades of the book, then the built-in ones, then those not confirmed yet (AB-04).
+        let (ok, unsure): (Vec<Known>, Vec<Known>) = self.book.lock().unwrap().known.iter().cloned().partition(|k| k.ok);
+        steps.extend(ok.chunks(3).map(|c| c.iter().map(|k| k.addr.clone()).collect()));
         steps.push(SEEDS.iter().copied().chain(STARTERS.lines().map(str::trim).filter(|a| !a.is_empty())).map(String::from).collect());
+        steps.extend(unsure.chunks(3).map(|c| c.iter().map(|k| k.addr.clone()).collect()));
         let mut tried: HashSet<String> = HashSet::new();
         for s in steps {
             let s: Vec<String> = s.into_iter().filter(|a| tried.insert(a.clone())).collect();
@@ -768,9 +816,13 @@ impl Mesh {
         }
         let me = self.clone();
         let _ = std::thread::Builder::new().name("mesh-scout".into()).spawn(move || {
-            let mut seen: HashSet<String> = me.book.lock().unwrap().known.iter().map(|k| k.addr.clone()).collect();
+            let mut seen: HashSet<String> = me.book.lock().unwrap().known.iter().filter(|k| k.ok).map(|k| k.addr.clone()).collect();
             for _ in 0..2 {
-                let todo: Vec<String> = me.book.lock().unwrap().heard().into_iter().filter(|a| seen.insert(a.clone())).collect();
+                let todo: Vec<String> = {
+                    let mut b = me.book.lock().unwrap();
+                    let unsure: Vec<String> = b.known.iter().filter(|k| !k.ok).map(|k| k.addr.clone()).collect();
+                    unsure.into_iter().chain(b.heard()).filter(|a| seen.insert(a.clone())).collect()
+                };
                 for part in todo.chunks(DIALS) {
                     std::thread::scope(|s| {
                         for a in part {
@@ -846,7 +898,7 @@ impl Mesh {
             Err(why.to_string())
         };
         // (An address another arcade told of must be a public one.)
-        let given = LOCAL.contains(&addr) || SEEDS.contains(&addr) || self.extra.lock().unwrap().iter().any(|a| a == addr);
+        let given = LOCAL.contains(&addr) || SEEDS.contains(&addr) || STARTERS.lines().any(|l| l.trim() == addr) || self.extra.lock().unwrap().iter().any(|a| a == addr) || self.only && self.pinned.as_deref() == Some(addr);
         let link = if given { Link::dial(addr, NET, &self.identity, None) } else { Link::dial_checked(addr, NET, &self.identity, None, &arcade_chain::p2p::public_ip) };
         // Not reachable from here (a network that blocks the mesh port, an address this network can't route): through a
         // browser relay an arcade listed (relay.rs), end-to-end encrypted with the arcade all the same.
@@ -897,10 +949,49 @@ impl Mesh {
             Err(e) if e.contains("is not claimed") => return unnamed("its operator's @name isn't registered"),
             Err(e) => return Err(format!("its operator's @name couldn't be checked: {e}")),
         }
-        self.book.lock().unwrap().named(addr, &link.peer_id, &tag);
+        // An arcade told of by others answers for its own @name above; two other arcades must say the same before it's
+        // used (AB-04). Built-in and chosen ones, and those confirmed so before, are taken at their word.
+        let ok = given || self.book.lock().unwrap().confirmed(&link.peer_id, &tag);
+        if !ok {
+            match self.confirm_name(&tag, by, &link.peer_id) {
+                Ok(n) if n >= CONFIRMS => {}
+                Ok(_) => return Err("its operator's @name isn't confirmed by two other arcades yet".into()),
+                Err(e) => return unnamed(&e),
+            }
+        }
+        self.book.lock().unwrap().named(addr, &link.peer_id, &tag, true);
         // A release tag ("v0.1.230").
         let release = me["release"].as_str().filter(|v| v.starts_with('v')).unwrap_or("").chars().take(24).collect();
         Ok(Linked { addr: addr.to_string(), link, hi, release, held })
+    }
+
+    /// How many other linked arcades (this link and its helpers, never arcade `not`) say @`tag` is held by key hash `by`;
+    /// Err when one says it's someone else's or not registered.
+    fn confirm_name(&self, tag: &str, by: [u8; 20], not: &str) -> Result<usize, String> {
+        let ask = json!({"do": "x", "cmd": "explorer.tag", "req": {"tag": tag}});
+        let mut asked: Vec<(String, Arc<Mesh>)> = Vec::new();
+        // (Only the main link has helpers; a helper's own dials are of arcades already in the book.)
+        // (While this one isn't linked, it is looking for an arcade: helpers then would hold the arcades it may link to.)
+        let main = (self.pinned.is_none() || self.only) && self.status().state == "linked";
+        let hs: Vec<Arc<Mesh>> = if main { self.linked_helpers() } else { Vec::new() };
+        for h in hs {
+            let id = h.status().node;
+            if id != not && h.status().state == "linked" && !asked.iter().any(|(x, _)| *x == id) {
+                asked.push((id, h));
+            }
+        }
+        let mut agree = 0;
+        let here = self.status();
+        let mine = (here.state == "linked" && here.node != not && !asked.iter().any(|(x, _)| *x == here.node)).then(|| self.ask_here(ask.clone(), Vec::new()));
+        for r in mine.into_iter().chain(asked.iter().map(|(_, h)| h.ask_here(ask.clone(), Vec::new()))) {
+            match r.and_then(|r| r.json()) {
+                Ok(t) if key_hash(t["home_address"].as_str().unwrap_or("")) == Some(by) => agree += 1,
+                Ok(_) => return Err("its operator's @name is registered to someone else".into()),
+                Err(e) if e.contains("is not claimed") => return Err("its operator's @name isn't registered".into()),
+                Err(_) => {}
+            }
+        }
+        Ok(agree)
     }
 
     fn serve(&self, mut link: Link, rx: &Receiver<Job>, waiting: &mut Vec<Job>) -> String {
@@ -1185,10 +1276,29 @@ mod tests {
         std::fs::write(&f, format!(r#"[{{"addr":"{}","id":"aa","tag":"me","at":1}},{{"addr":"1.2.3.4:8421","id":"bb","tag":"kiko","at":1}}]"#, LOCAL[0])).unwrap();
         let mut b = Book::open(Some(f.clone()));
         assert_eq!(b.known.iter().map(|k| k.tag.as_str()).collect::<Vec<_>>(), ["kiko"]);
-        b.named(LOCAL[0], "aa", "me");
+        b.named(LOCAL[0], "aa", "me", true);
         b.hear(&json!([{"h": "127.0.0.1", "p": 8421}, {"h": "5.6.7.8", "p": 8421}]));
         assert!(b.known.len() == 1 && b.heard() == ["5.6.7.8:8421"]);
         let _ = std::fs::remove_file(f);
+    }
+
+    #[test]
+    fn new_arcades_go_last_and_one_range_cant_fill_the_book() {
+        let mut b = Book::open(None);
+        b.named("198.51.100.1:8421", "a", "ann", true);
+        b.named("198.51.100.2:8421", "b", "bob", true);
+        b.named("198.51.200.3:8421", "c", "cat", true);
+        assert_eq!(b.known.len(), 2, "a third arcade of 198.51.x.x isn't kept");
+        b.named("203.0.113.9:8421", "d", "dan", true);
+        assert_eq!(b.known.iter().map(|k| k.tag.as_str()).collect::<Vec<_>>(), ["ann", "bob", "dan"], "the new one goes last");
+        b.named("198.51.100.2:8421", "b", "bob", true);
+        assert_eq!(b.known[0].tag, "bob", "linked again: first");
+        assert_eq!(range_of("wss://a.example.com/mesh"), range_of("wss://b.example.com:443/mesh"));
+        assert_eq!(range_of("[2001:db8::1]:1"), range_of("[2001:db8:ffff::2]:1"));
+        // Kept by an older version: not confirmed, tried after the confirmed ones.
+        let old: Vec<Known> = serde_json::from_str(r#"[{"addr":"192.0.2.1:8421","id":"o","tag":"old","at":1}]"#).unwrap();
+        assert!(!old[0].ok);
+        assert!(b.confirmed("b", "bob") && !b.confirmed("b", "other") && !b.confirmed("o", "old"));
     }
 
     #[test]
@@ -1197,7 +1307,7 @@ mod tests {
         let mut b = Book::open(Some(f.clone()));
         b.hear(&json!([{"h": "203.0.113.5", "p": 8421}, {"h": "203.0.113.5", "p": 8421}, {"h": "wss://x.example/mesh", "p": 443}, {"h": "wss://pepecoinarcade.com/mesh", "p": 443}, {"h": "2001:db8::1", "p": 1}]));
         assert_eq!(b.heard(), ["203.0.113.5:8421", "wss://x.example/mesh", "[2001:db8::1]:1"]);
-        b.named("203.0.113.5:8421", "id1", "kiko");
+        b.named("203.0.113.5:8421", "id1", "kiko", true);
         b.unnamed("wss://x.example/mesh");
         assert_eq!(b.heard().len(), 2);
         assert_eq!(Book::open(Some(f.clone())).known[0].tag, "kiko");

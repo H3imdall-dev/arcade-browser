@@ -46,7 +46,7 @@ The current release is **0.1.61**, for Windows, Linux (x64 and arm64) and Androi
 
 | System | File | Notes |
 |---|---|---|
-| **Windows 10 / 11** (64-bit) | `releases/<version>/…windows-x64-setup.exe` | Installs for your user; no admin rights needed. Updates itself (signed) |
+| **Windows 10 / 11** (64-bit) | `releases/<version>/…windows-x64-setup.exe` | Installs for your user; no admin rights needed. Signed updates, installed when you say so |
 | **Linux** (Debian, Ubuntu; x64) | `releases/<version>/…amd64.deb` | `sudo apt install ./arcade-browser_<version>_amd64.deb` |
 | **Linux** (Debian, Ubuntu; arm64) | `releases/<version>/…arm64.deb` | `sudo apt install ./arcade-browser_<version>_arm64.deb` |
 | **Android** 8 or newer | `releases/<version>/…android.apk` | Allow installs from this source once. Later versions install over it |
@@ -76,13 +76,17 @@ Browser has no server of its own.
 - **The browser is a light client.** It keeps no chain itself. It links to arcades on the mesh and asks them, so it
   stays small enough for a phone.
 - **Only arcades with a registered @name are used.** Their operator has an identity on ARCADE that anyone can look
-  up. Unnamed arcades are never asked.
+  up. Unnamed arcades are never asked. An arcade the browser was only told of by other arcades is used once two other
+  arcades confirm its @name is the one it signed with; new ones go to the back of the list, and only two are kept
+  from any one network range.
 - **Many arcades, not one source of truth.** The browser links to several arcades. When the main one can't answer,
   another one does. For anything that spends your coins, it asks more than one: the coins a payment, split or buy
   may use must be **agreed free by every arcade asked** (no inscription, token or dune on them). If only one arcade can
   answer, your small coins, where inscriptions sit, are left out. The sheet tells you how many arcades checked.
 - **Checked, not trusted.** When an inscription has to be pieced together, the browser fetches the raw transactions
-  and checks each against its txid, then reads the inscription from them itself. Signatures are checked on this
+  and checks each against its txid, then reads the inscription from them itself. Before a payment, the coins it
+  spends are compared across up to three arcades and their amounts checked against the transactions that made them,
+  and the network fee is capped and shown, with the total, before anything is sent. Signatures are checked on this
   device. Updates are only installed when both release signatures check out (section 12).
 - **Your keys never leave this device.** Transactions are built and signed here. Only the signed transaction goes out
   to the mesh, which passes it to the chain's network.
@@ -244,7 +248,9 @@ first.
 ### What is always refused
 
 - Any request for your keys or your 12 words: there is no call for them.
-- Requests from frames inside another page: only the page in the tab may ask.
+- Requests from frames inside another page: only the page in the tab may ask (it holds a key of its own that frames
+  never see).
+- Signing Arcade's own proofs for a site (an @name's proof, an ARCADE ID signature, a wallet proof).
 - PSBT signatures that would let anyone change the outputs (`NONE`), any hash type besides `ALL`,
   `ALL|ANYONECANPAY` and `SINGLE|ANYONECANPAY`, inputs that aren't this wallet's or aren't unspent, and inputs without
   their previous transaction (amounts that can't be checked).
@@ -334,7 +340,7 @@ Open **≡ › Mesh & settings**.
 
 | Setting | What it does |
 |---|---|
-| **Updates** | Your version, whether a newer **signed** release is out, Check now. On Windows: **Update by itself** (on by default) installs new signed releases when no inscription is going out, then reopens with your tabs. On a phone, Android asks you to install it. Linux saves the new `.deb` to Downloads |
+| **Updates** | Your version, whether a newer **signed** release is out, Check now. On Windows a new signed release is downloaded and you're **asked before it's installed**; turn on **Update by itself** (off by default) to have it installed without asking once no inscription is going out, then reopen with your tabs. On a phone, Android asks you to install it. Linux saves the new `.deb` to Downloads |
 | **Arcade mesh** | The arcade you're linked to, its version, how many answers it has given, the chains it keeps, and this browser's mesh id |
 | **Default browser** | Makes links from other apps open here |
 | **Run in background** | Keeps the browser running when you close the window, so long inscriptions finish. An icon by the clock shows the mesh and any job going out |
@@ -349,7 +355,7 @@ Open **≡ › Mesh & settings**.
 | **Search engine (Web2)** | DuckDuckGo |
 | **Privacy** | Clear history. Logins and cookies stay on this device; Web3 pages can't read Web2 cookies; private tabs keep nothing (not even in the Web3 cache); no telemetry |
 | **Wallet** | How often balances are checked (also while locked) |
-| **Password manager** | Website logins the browser kept for you, locked with your wallet. Offered only on `https://` websites, never on on-chain pages or in private tabs |
+| **Password manager** | Website logins the browser kept for you, locked with your wallet. Never filled in by itself: on a login page a small **Log in with saved details** box shows the user name, and only your click on **OK** fills the form. Offered only on `https://` websites (and `localhost` / `127.0.0.1` exactly), never on on-chain pages or in private tabs |
 
 ---
 
@@ -382,19 +388,24 @@ Everything is kept in the browser's own folder: on Windows, `%APPDATA%\com.arcad
 
 ---
 
-### Use my node's wallet (a computer only)
+### Login with ARCADE ID (a computer only)
 
-**Settings › Use my node's wallet** is for people who run Arcade V1 on the same computer. While it's on:
+**Settings › Connect the node's wallet › Login with ARCADE ID** is for people who run Arcade V1 on the same computer.
+The browser uses the **@name of your Arcade account without ever holding its 12 words**: it pairs with the Arcade app
+the way a website does with ARCADE ID.
 
-- the browser links to that arcade only, and uses its wallet and @name instead of the browser's own;
-- to do that, it reads the **node's 12 words** from it, over the node's `/rpc` with the cookie the node keeps, and
-  holds them **in this browser's memory**. They're never saved to disk here, and they're gone as soon as you turn
-  the setting off or close the browser;
-- it **locks after the time you choose** (Settings › Wallet › Lock the wallet after: 5 to 60 minutes unused, 15 at
-  first), the same as your own wallet: its words go from memory then, and **Unlock** reads them from the node again;
-- your own wallet, its files and its password stay as they were. What the node's wallet keeps beside it (its
-  name's proof, messages, the last balances) goes in a separate `node-profile` folder, deleted at the next start
-  after you turn it off.
+1. Press **Login with ARCADE ID**. The browser shows a code (`arcadesign://arcade-browser.localhost/…`) and a 6-digit
+   number.
+2. In the Arcade app, open **ARCADE ID**, paste the code, check the app shows the same number, and send.
+3. The app then shows the one thing the browser asks it to sign: the proof that this browser uses your @name. Approve
+   it there. Arcades accept the @name from this browser from then on.
+
+The words stay in the Arcade app, and it asks you before it signs anything. What passes between the two is sealed
+end to end (X25519, AES-256-GCM) through the Arcade on this computer. **Log out** forgets the pairing here; unpair it
+in the Arcade app too. Payments, inscriptions and signatures for websites still use this browser's own wallet.
+
+(Versions up to 0.1.61 had **Use my node's wallet**, which read the node's 12 words into the browser's memory. It is
+gone; a `node-profile` folder it left is not opened again.)
 
 ## 11. For developers: the wallet calls
 

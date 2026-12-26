@@ -1,6 +1,6 @@
 [package]
 name = "arcade-browser"
-version = "0.1.61"
+version = "0.1.62"
 description = "Arcade Browser: an everyday browser with the Arcade mesh and wallet built in"
 edition = "2021"
 license = "MIT"
@@ -35,6 +35,9 @@ ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"] }
 rand = "0.8"
 argon2 = "0.5"
 chacha20poly1305 = "0.10"
+# Login with ARCADE ID (arcadeid.rs): sealed as Arcade V1's ARCADE ID signing (sitesign.rs) seals.
+aes-gcm = "0.10"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
 zeroize = "1"
 hex = "0.4"
 base64 = "0.22"

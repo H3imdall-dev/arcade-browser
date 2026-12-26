@@ -130,7 +130,7 @@ fn app_saves(st: &Arc<AppState>, id: &str) -> std::path::PathBuf {
 }
 
 /// Our own pages: scripts of ours only.
-const OUR_CSP: &str = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http://arcadewallet.localhost; object-src 'none'; base-uri 'none'; form-action 'self'";
+const OUR_CSP: &str = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; script-src http://web3.localhost/_static/; connect-src 'self' http://arcadewallet.localhost; object-src 'none'; base-uri 'none'; form-action 'self'";
 
 fn resp(code: u16, ctype: &str, headers: &[(&str, String)], body: Vec<u8>) -> Response<Vec<u8>> {
     let mut b = Response::builder().status(code).header("Content-Type", ctype).header("X-Content-Type-Options", "nosniff");

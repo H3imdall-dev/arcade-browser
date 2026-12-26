@@ -7,6 +7,7 @@
 #![cfg_attr(feature = "phone", allow(dead_code))]
 
 mod apps;
+mod arcadeid;
 #[cfg(not(feature = "phone"))]
 mod background;
 #[cfg(not(feature = "phone"))]
@@ -1000,13 +1001,14 @@ async fn tab_new(app: AppHandle, webview: Webview, url: String, private: Option<
     let l2 = label.clone();
     let l3 = label.clone();
     let b = web_data(WebviewBuilder::new(&label, WebviewUrl::External(url)))
-        .initialization_script(web3::local(provider::SCRIPT))
+        .initialization_script(web3::local(&provider::script_for(&label)))
         .incognito(private)
         // (Files dropped on a page are the page's: without this the window takes them.)
         .disable_drag_drop_handler()
         .on_page_load(move |wv, p| {
             let loading = matches!(p.event(), PageLoadEvent::Started);
             if loading {
+                provider::page_started(wv.label(), p.url());
                 leave_page(&a1, wv.label());
             }
             let _ = a1.emit_to(frame_of(&a1, wv.label()).as_str(), "tab-load", json!({"tab": wv.label(), "url": p.url().to_string(), "loading": loading}));
@@ -1347,6 +1349,7 @@ fn forget_tab(app: &AppHandle, tab: &str) {
     s.tabs.lock().unwrap().retain(|t| t != tab);
     s.private_tabs.lock().unwrap().remove(tab);
     s.approvals.drop_tab(tab);
+    provider::tab_closed(tab);
     rooms::tab_gone(tab);
     leave_page(app, tab);
     if s.active.lock().unwrap().as_deref() == Some(tab) {
@@ -1797,9 +1800,7 @@ fn mesh_status(app: AppHandle, webview: Webview) -> Result<Value, String> {
     v["dev_arcade"] = read_store(&s.dir, "settings")["dev_arcade"].clone();
     v["dev_now"] = json!(s.mesh.only);
     v["node_wallet"] = nodewallet::saved(&nodewallet::main_of(&s.dir));
-    v["node_wallet"]["now"] = json!(nodewallet::active(&s.dir));
-    v["node_wallet"]["open"] = json!(s.wallet.from_node() && !s.wallet.locked());
-    v["node_wallet"]["why"] = json!(*NODE_WHY.lock().unwrap());
+    v["arcade_id"] = arcadeid::state(&s.dir, &s.mesh.id());
     Ok(v)
 }
 
@@ -1883,61 +1884,92 @@ fn mesh_set_dev(app: AppHandle, webview: Webview, at: String) -> Result<(), Stri
 /// While the node's wallet is in use, the browser's own wallet can't be changed here.
 const NODE_ON: &str = "the browser is using the wallet of the Arcade on this computer: turn that off in Settings first (and start the browser again)";
 
-/// The node's wallet, opened now (nodewallet.rs), and its @name kept in the node profile's settings.
-fn node_open(s: &AppState) -> Result<(), String> {
-    let c = nodewallet::conf(&nodewallet::main_of(&s.dir)).ok_or("the node's wallet is turned off")?;
-    let r = nodewallet::open(&c, &s.wallet);
-    *NODE_WHY.lock().unwrap() = r.as_ref().err().cloned().unwrap_or_default();
-    let tag = r?;
-    let mut set = read_store(&s.dir, "settings");
-    if !set.is_object() {
-        set = json!({});
-    }
-    if set["tag"].as_str() != tag.as_deref() {
-        set["tag"] = json!(tag);
-        if let Some(o) = set.as_object_mut() {
-            o.remove("tag_chain");
-            o.remove("tag_txid");
-        }
-        write_store(&s.dir, "settings", &set)?;
-    }
-    Ok(())
+/// The node's wallet: never opened since 0.1.62 (nodewallet.rs; Login with ARCADE ID instead, arcadeid.rs).
+fn node_open(_s: &AppState) -> Result<(), String> {
+    Err("the browser no longer reads the node's 12 words: use Login with ARCADE ID".into())
 }
 
 /// Why the node's wallet didn't open, the last time it was tried (empty: it did).
 static NODE_WHY: Mutex<String> = Mutex::new(String::new());
 
-/// The node's wallet switch: as saved, whether it's in use now, and the address it gives on Dogecoin.
+/// The old node's-wallet switch (gone since 0.1.62): whether it was on.
 #[tauri::command]
 fn node_wallet_get(app: AppHandle, webview: Webview) -> Result<Value, String> {
     chrome_only(&webview)?;
     let s = st(&app);
     let mut v = nodewallet::saved(&nodewallet::main_of(&s.dir));
-    v["now"] = json!(nodewallet::active(&s.dir));
-    v["open"] = json!(s.wallet.from_node() && !s.wallet.locked());
     v["why"] = json!(*NODE_WHY.lock().unwrap());
-    v["tag"] = json!(s.settings_tag());
-    v["phone"] = json!(cfg!(feature = "phone"));
     Ok(v)
 }
 
-/// Turn the node's wallet on or off, from the next start. Off forgets it at once: its words go from memory and its
-/// @name's proof from the mesh link (its profile folder goes at the next start).
+/// Clears the old switch (turning it on is refused).
 #[tauri::command]
-fn node_wallet_set(app: AppHandle, webview: Webview, on: bool, http: Option<String>, mesh: Option<String>, cookie: Option<String>) -> Result<Value, String> {
+fn node_wallet_set(app: AppHandle, webview: Webview, on: bool) -> Result<Value, String> {
     chrome_only(&webview)?;
-    if cfg!(feature = "phone") {
-        return Err("only on a computer with Arcade running".into());
-    }
-    let s = st(&app);
-    nodewallet::set(&nodewallet::main_of(&s.dir), on, http.as_deref(), mesh.as_deref(), cookie.as_deref())?;
-    if !on && nodewallet::active(&s.dir) {
-        s.wallet.lock();
-        s.mesh.set_proof(None);
-        messages::close();
-        to_frames(&app, "wallet", json!({"locked": true}));
-    }
+    nodewallet::set(&nodewallet::main_of(&st(&app).dir), on)?;
     node_wallet_get(app, webview)
+}
+
+/// Login with ARCADE ID (arcadeid.rs): its state for Settings.
+#[tauri::command]
+fn arcade_id_state(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    chrome_only(&webview)?;
+    let s = st(&app);
+    Ok(arcadeid::state(&s.dir, &s.mesh.id()))
+}
+
+/// A new code to paste in the Arcade app. `node`: its web address on this computer (127.0.0.1:8420).
+#[tauri::command]
+async fn arcade_id_start(app: AppHandle, webview: Webview, node: Option<String>) -> Result<Value, String> {
+    chrome_only(&webview)?;
+    let _ = app;
+    if cfg!(feature = "phone") {
+        return Err("a computer with Arcade running only".into());
+    }
+    let node = node.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "127.0.0.1:8420".into());
+    tauri::async_runtime::spawn_blocking(move || arcadeid::start(&node)).await.map_err(|e| e.to_string())?
+}
+
+/// Whether the Arcade app has answered the code.
+#[tauri::command]
+async fn arcade_id_poll(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    chrome_only(&webview)?;
+    let dir = st(&app).dir.clone();
+    tauri::async_runtime::spawn_blocking(move || arcadeid::poll(&dir)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn arcade_id_cancel(webview: Webview) -> Result<(), String> {
+    chrome_only(&webview)?;
+    arcadeid::cancel();
+    Ok(())
+}
+
+/// Ask the Arcade app to sign the @name's proof for this browser (approved there), then prove it on the mesh.
+#[tauri::command]
+async fn arcade_id_prove(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    chrome_only(&webview)?;
+    let s = st(&app);
+    let tag = arcadeid::tag(&s.dir).ok_or("not logged in with ARCADE ID")?;
+    let s2 = s.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let t = s2.mesh.x("", "explorer.tag", json!({"tag": tag}))?;
+        let (chain, home) = (t["chain"].as_str().ok_or("that @name isn't claimed")?, t["home_address"].as_str().ok_or("that @name isn't claimed")?);
+        arcadeid::ask_proof(&s2.dir, &s2.mesh.id(), (chain, home))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(prove_handle(app).await)
+}
+
+/// Log out of ARCADE ID: the browser's own wallet's @name (if any) is used again.
+#[tauri::command]
+async fn arcade_id_forget(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    chrome_only(&webview)?;
+    let s = st(&app);
+    arcadeid::forget(&s.dir);
+    s.mesh.set_proof(None);
+    Ok(prove_handle(app).await)
 }
 
 /// Updates (update.rs): this build, the newest signed release and whether it is newer, and the auto-update switch.
@@ -1951,7 +1983,8 @@ fn update_view(s: &AppState) -> Value {
 
 /// The auto-update switch: on unless the user turned it off (computers only).
 fn auto_update(s: &AppState) -> bool {
-    cfg!(windows) && !cfg!(feature = "phone") && read_store(&s.dir, "settings")["auto_update"] != false
+    // (Off unless the user turns it on: a new release is downloaded and the user is asked first. Security review AB-11.)
+    cfg!(windows) && !cfg!(feature = "phone") && read_store(&s.dir, "settings")["auto_update"] == true
 }
 
 /// Where a downloaded update waits.
@@ -2319,17 +2352,19 @@ async fn wallet_balance(app: AppHandle, webview: Webview, chain: String, address
 }
 
 #[tauri::command]
-async fn wallet_send(app: AppHandle, webview: Webview, chain: String, to: String, amount: String, from: Option<String>, every: Option<bool>) -> Result<Value, String> {
+/// `max_fee` None: built and checked, not sent; the fee and total come back for the sheet. Then the same again with
+/// `max_fee` = that fee sends it, only if its fee is no more (security review AB-01).
+async fn wallet_send(app: AppHandle, webview: Webview, chain: String, to: String, amount: String, from: Option<String>, every: Option<bool>, max_fee: Option<u64>) -> Result<Value, String> {
     chrome_only(&webview)?;
     let s = st(&app);
     tauri::async_runtime::spawn_blocking(move || {
         let v = wallet::parse_amount(&amount)?;
         let several = wallet::chain(&chain).is_some_and(|c| wallet::kinds_of(c).len() > 1);
         match from {
-            Some(f) if !s.wallet.is_own(&chain, &f)? => s.wallet.pay_more(&s.mesh, &chain, &f, &to, v),
+            Some(f) if !s.wallet.is_own(&chain, &f)? => s.wallet.pay_more(&s.mesh, &chain, &f, &to, v, max_fee),
             // (Bitcoin, Litecoin, DigiByte, Bellscoin: from the address type shown, as V1 sends.)
-            _ if several => s.wallet.pay_kinds(&s.mesh, &chain, &to, v, every == Some(true)),
-            _ => s.wallet.pay(&s.mesh, &chain, &[(to, v)]),
+            _ if several => s.wallet.pay_kinds(&s.mesh, &chain, &to, v, every == Some(true), max_fee),
+            _ => s.wallet.pay(&s.mesh, &chain, &[(to, v)], max_fee),
         }
     })
     .await
@@ -2390,7 +2425,7 @@ fn wallet_set_kind(app: AppHandle, webview: Webview, chain: String, kind: String
 async fn wallet_resolve(app: AppHandle, webview: Webview, chain: String, to: String) -> Result<Value, String> {
     chrome_only(&webview)?;
     let s = st(&app);
-    tauri::async_runtime::spawn_blocking(move || payto::resolve(&s.mesh, s.wallet.address(&chain).ok(), &chain, &to)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || payto::resolve(&s.mesh, s.wallet.address(&chain).ok(), &chain, &to, Some(&s.dir))).await.map_err(|e| e.to_string())?
 }
 
 /// Add a wallet beside the 12 words (profile.rs add_wallet): its key stays on this computer, encrypted.
@@ -2700,7 +2735,7 @@ async fn wallet_claim_tag(app: AppHandle, webview: Webview, tag: String, chain: 
         }
         let mut data = arcade_ledger::extract::MARKER.to_vec();
         data.extend_from_slice(&arcade_ledger::tags::claim_payload(&tag2));
-        s2.wallet.pay(&s2.mesh, &chain2, &[(format!("data:{}", hex::encode(&data)), 0)])
+        s2.wallet.pay(&s2.mesh, &chain2, &[(format!("data:{}", hex::encode(&data)), 0)], Some(u64::MAX))
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -2719,6 +2754,14 @@ async fn wallet_claim_tag(app: AppHandle, webview: Webview, tag: String, chain: 
 /// Prove the user's @tag on the mesh link, so index reads (inscriptions, tokens, names) are answered.
 async fn prove_handle(app: AppHandle) -> Value {
     let s = st(&app);
+    // Logged in with ARCADE ID: the proof the Arcade app signed (approved there) for this browser's mesh id.
+    if let (Some(tag), Some(f)) = (arcadeid::tag(&s.dir), arcadeid::proof(&s.dir, &s.mesh.id())) {
+        s.mesh.set_proof(Some(f));
+        s.mesh.set_handle_why("");
+        let v = json!({"proven": true, "tag": tag, "arcade_id": true});
+        to_frames(&app, "handle", v.clone());
+        return v;
+    }
     let Some(tag) = s.settings_tag() else {
         s.mesh.set_proof(None);
         return json!({"proven": false, "why": "no @tag set"});
@@ -2989,19 +3032,29 @@ fn work(app: &AppHandle) {
             std::thread::sleep(std::time::Duration::from_secs(10));
         });
     }
-    // Updates by themselves (Windows, when the switch is on): looked for soon after start, then each 30 minutes. A newer
-    // signed release is downloaded, and installed once no inscription is going out (the browser closes and opens again).
+    // Updates (Windows): looked for soon after start, then each 30 minutes. A newer signed release is downloaded; the user
+    // is asked to install it (once per version), or, with "Update by itself" on, it installs once no inscription is going
+    // out (the browser closes and opens again).
     #[cfg(all(windows, not(feature = "phone")))]
     if test_dir().is_none() {
         let h = app.clone();
         let _ = std::thread::Builder::new().name("updater".into()).spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(90));
+            let mut asked = String::new();
             loop {
                 let s = st(&h);
                 let m = s.mesh.status();
-                if auto_update(&s) && m.state == "linked" && m.handle.is_some() {
+                if m.state == "linked" && m.handle.is_some() {
                     if let Ok(Some(_)) = update::check(&*s.mesh) {
                         if let Ok((o, f)) = update::fetch(&*s.mesh, &update_dir(&s)) {
+                            if !auto_update(&s) {
+                                if asked != o.version {
+                                    asked = o.version.clone();
+                                    to_frames(&h, "update", json!({"state": "ask", "version": o.version}));
+                                }
+                                std::thread::sleep(std::time::Duration::from_secs(30 * 60));
+                                continue;
+                            }
                             to_frames(&h, "update", json!({"state": "ready", "version": o.version}));
                             while s.jobs.list().iter().any(|j| j.active()) {
                                 std::thread::sleep(std::time::Duration::from_secs(60));
@@ -3029,7 +3082,7 @@ fn work(app: &AppHandle) {
             std::thread::sleep(std::time::Duration::from_secs(if i < 6 { 5 } else { 60 }));
             let s = st(&h);
             let m = s.mesh.status();
-            if s.settings_tag().is_some() && m.handle.is_none() && m.state == "linked" {
+            if (s.settings_tag().is_some() || arcadeid::proof(&s.dir, &s.mesh.id()).is_some()) && m.handle.is_none() && m.state == "linked" {
                 tauri::async_runtime::block_on(prove_handle(h.clone()));
             }
         });
@@ -3071,8 +3124,28 @@ fn web_data<R: tauri::Runtime>(b: WebviewBuilder<R>) -> WebviewBuilder<R> {
     }
 }
 
+/// Linux: WebKit runs pages in its bubblewrap sandbox (security review AB-09), when bubblewrap works on this computer.
+/// Some systems don't let it make the namespaces it needs (Ubuntu's AppArmor rule for unprivileged user namespaces, a
+/// container), and no page would open at all then, so it's tried first. Set before WebKit's first web process starts:
+/// `WEBKIT_FORCE_SANDBOX` is WebKitGTK's own switch for the 4.1 API (webkit_web_context_set_sandbox_enabled).
+#[cfg(target_os = "linux")]
+fn linux_sandbox() {
+    use std::process::{Command, Stdio};
+    if std::env::var_os("WEBKIT_FORCE_SANDBOX").is_some() {
+        return;
+    }
+    let runs = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if runs("bwrap", &["--ro-bind", "/", "/", "--unshare-all", "--die-with-parent", "true"]) && runs("xdg-dbus-proxy", &["--help"]) {
+        std::env::set_var("WEBKIT_FORCE_SANDBOX", "1");
+    } else {
+        eprintln!("arcade-browser: bubblewrap can't make a sandbox on this computer, so WebKit runs pages without one");
+    }
+}
+
 #[cfg(not(feature = "phone"))]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux_sandbox();
     let b = tauri::Builder::default();
     // First: opened again (its shortcut, say), the browser already running comes to the front instead. (Not a test copy.)
     let b = if test_dir().is_some() { b } else { b.plugin(tauri_plugin_single_instance::init(|app, args, _| default::again(app, &args))) };
@@ -3098,6 +3171,13 @@ pub fn run() {
         .setup(|app| {
             let dir = match test_dir() { Some(d) => d.join("data"), None => app.path().app_data_dir()? };
             std::fs::create_dir_all(&dir)?;
+            // (Linux, macOS: the browser's folder is the user's alone; the wallet, the mesh key, logins and history are
+            // in it. Security review AB-09.)
+            #[cfg(all(unix, not(target_os = "android")))]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+            }
             // (The node's wallet, when it's turned on: a profile of its own.)
             let state = engine(nodewallet::profile_dir(dir));
             app.manage(state);
@@ -3110,7 +3190,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             tab_new, tab_show, tab_ratio, tab_mute, win_full, frame_over, tab_close, tab_go, tab_do, tab_zoom, tab_find, devtools_dock, fav_icon, layout, save_as, theme_state, theme_set, store_get, store_put, mesh_status,
-            mesh_set_peers, mesh_set_dev, relay_state, relay_set, node_wallet_get, node_wallet_set, update_state, update_check, update_now, background_set, default_browser, links_take, mesh_set_local, mesh_x, pop_show, pop_hide, sheet_show, sheet_hide, open_file, open_test_page, win_drag, win_detach, win_adopted, sessions_left, cache_state, cache_set, cache_clear, wallet_tag_check, wallet_first_arcade, wallet_claim_tag, wallet_state, wallet_new_words, wallet_import, wallet_unlock, wallet_lock, wallet_lock_after, wallet_forget,
+            mesh_set_peers, mesh_set_dev, relay_state, relay_set, node_wallet_get, node_wallet_set, arcade_id_state, arcade_id_start, arcade_id_poll, arcade_id_cancel, arcade_id_prove, arcade_id_forget, update_state, update_check, update_now, background_set, default_browser, links_take, mesh_set_local, mesh_x, pop_show, pop_hide, sheet_show, sheet_hide, open_file, open_test_page, win_drag, win_detach, win_adopted, sessions_left, cache_state, cache_set, cache_clear, wallet_tag_check, wallet_first_arcade, wallet_claim_tag, wallet_state, wallet_new_words, wallet_import, wallet_unlock, wallet_lock, wallet_lock_after, wallet_forget,
             saves_list, saves_forget, wallet_addresses, wallet_balance, wallet_balances, wallet_add, wallet_drop, people_state, people_suggested, people_search, people_follow, msg, profile_state, glance_get, glance_keep, glance_balance, glance_profile, wallet_pending, wallet_pending_words, wallet_pending_save, t20_review, t20_go, t20_list, profile_publish, profile_addresses, profile_hide, profile_picture, wallet_send, wallet_split_coins, wallet_split, wallet_kinds, wallet_set_kind, wallet_resolve, wallet_give, wallet_give_send, hold_texts, hold_dunes, wallet_set_tag, approve, grants_list, grants_revoke, autopay_list, autopay_off, pw_list, pw_forget, pw_never, pw_state, nft_still
         ])
         .run(tauri::generate_context!())

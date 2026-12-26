@@ -109,6 +109,40 @@ pub(crate) fn tx_params(c: &WChain) -> Option<&'static ChainParams> {
     })
 }
 
+/// The fee per 1,000 bytes the browser pays on `p`: the arcade's answer, held between what the chain's nodes relay and
+/// the most Arcade V1 itself pays (coinsend.rs fee_policy and ceiling_per_kb), as inscribing does. An arcade's answer
+/// can't make a payment dearer than that (security review AB-01).
+pub(crate) fn pay_rate(p: &ChainParams, said: u64) -> u64 {
+    match p.key {
+        "dgb" | "dgbtest" => said.clamp(100_000, 1_000_000),
+        // (ARCADE: its pool's floor, 0.001 ARCADE/kB; Arcade pays twice that.)
+        "arc" | "arctest" => said.clamp(100_000, 400_000),
+        _ => crate::inscribe::rate(p, said),
+    }
+}
+
+/// The smallest change worth making on `p`, as the arcade says, but never more than the chain's own rule: change under
+/// it goes to the fee, so a bigger answer would be a bigger fee (AB-01).
+pub(crate) fn pay_dust(p: &ChainParams, said: Option<u64>) -> u64 {
+    let most = match p.key {
+        "arc" | "arctest" => 100_000,
+        _ => crate::inscribe::dust(p),
+    };
+    said.unwrap_or(0).min(most)
+}
+
+/// The fee rate and dust to pay on `p` now: an arcade's answer within [`pay_rate`] and [`pay_dust`].
+pub(crate) fn fee_rules(mesh: &Mesh, p: &ChainParams, key: &str) -> Result<(u64, u64), String> {
+    let f = mesh.ask(json!({"do": "fee", "chain": key}), Vec::new())?.json()?;
+    let said = f["fee_per_kb"].as_u64().ok_or("the arcade gave no fee rate")?;
+    Ok((pay_rate(p, said), pay_dust(p, f["dust"].as_u64())))
+}
+
+/// A Legacy (P2PKH) coin's script: its signature doesn't cover the value it spends.
+fn legacy(script: &[u8]) -> bool {
+    script.len() == 25 && script[..3] == [0x76, 0xa9, 0x14] && script[23..] == [0x88, 0xac]
+}
+
 pub fn chain(key: &str) -> Option<&'static WChain> {
     CHAINS.iter().find(|c| c.key == key)
 }
@@ -282,6 +316,8 @@ pub struct Wallet {
     jobs: Mutex<(HashSet<OutPoint>, HashSet<OutPoint>)>,
     /// Opened from the Arcade on this computer (nodewallet.rs): it doesn't lock by itself, the arcade holds it open.
     from_node: std::sync::atomic::AtomicBool,
+    /// Coins whose value and script were read from their own previous transaction ([`Wallet::prove`]).
+    proven: Mutex<std::collections::HashMap<OutPoint, (u64, Vec<u8>)>>,
 }
 
 #[derive(Serialize, Clone)]
@@ -607,10 +643,30 @@ impl Wallet {
 
     /// Build, sign and broadcast a payment: `outs` are (address or "data:<hex>", amount in coin units of 1e-8).
     /// Coins carrying inscriptions are never spent (the arcade holds them back from the coin list).
-    pub fn pay(&self, mesh: &Mesh, key: &str, outs: &[(String, u64)]) -> Result<Value, String> {
+    /// `go`: None builds it and tells the fee and total without sending (the Send sheet shows them first); Some(fee)
+    /// sends it, only when its fee is no more than that one (AB-01).
+    pub fn pay(&self, mesh: &Mesh, key: &str, outs: &[(String, u64)], go: Option<u64>) -> Result<Value, String> {
         let plan = self.plan(mesh, key, outs)?;
-        let txid = self.send(mesh, key, &plan, Vec::new())?;
-        Ok(json!({"txid": txid, "fee": plan.fee, "sent": plan.sent}))
+        self.finish(mesh, key, plan, go, json!({}))
+    }
+
+    /// A payment built: its fee and total told (`go` None), or sent when its fee is at most what was agreed.
+    fn finish(&self, mesh: &Mesh, key: &str, plan: Plan, go: Option<u64>, more: Value) -> Result<Value, String> {
+        let mut out = json!({"fee": plan.fee, "fee_amount": fmt_amount(plan.fee), "sent": plan.sent, "total": fmt_amount(plan.sent + plan.fee), "checked": plan.checked});
+        if let (Some(o), Some(m)) = (out.as_object_mut(), more.as_object()) {
+            o.extend(m.clone());
+        }
+        match go {
+            None => {
+                out["quote"] = json!(true);
+                Ok(out)
+            }
+            Some(most) if plan.fee > most => Err(format!("the network fee came to {} instead of the {} shown, so nothing was sent: try again", fmt_amount(plan.fee), fmt_amount(most))),
+            Some(_) => {
+                out["txid"] = json!(self.send(mesh, key, &plan, Vec::new())?);
+                Ok(out)
+            }
+        }
     }
 
     /// The coins of the 12 words' own address on `key` (Dogecoin) that may be split: in a block and carrying no
@@ -650,8 +706,7 @@ impl Wallet {
                 "the coin {}…:{} can't be split now: it isn't in a block yet, it was spent, or an arcade says it may hold an inscription or token",
                 &o.txid.to_hex()[..10], o.vout)))
             .collect::<Result<_, _>>()?;
-        let fee = mesh.ask(json!({"do": "fee", "chain": key}), Vec::new())?.json()?;
-        let per_kb = fee["fee_per_kb"].as_u64().ok_or("the arcade gave no fee rate")?;
+        let (per_kb, _) = fee_rules(mesh, p, key)?;
         let from = self.address(key)?;
         let own = arcade_ledger::address::script_for_address(p, &from).ok_or("a bad address")?;
         let k = self.key(c)?;
@@ -671,7 +726,7 @@ impl Wallet {
             spent: ins.iter().map(|u| u.outpoint).collect(),
             back: tx.outputs.iter().enumerate().map(|(i, o)| Utxo { outpoint: OutPoint { txid: tx.txid, vout: i as u32 }, value: o.value, script: own.clone() }).collect(),
         };
-        let plan = Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: network, sent: 0, note };
+        let plan = Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: network, sent: 0, note, checked };
         let txid = self.send(mesh, key, &plan, Vec::new())?;
         shown["txid"] = json!(txid);
         shown["sent"] = json!(true);
@@ -750,13 +805,12 @@ impl Wallet {
         let k = self.key(c)?;
         let pk = PublicKey::from_secret_key(SECP256K1, &k);
         let from = keys::p2pkh_address(&pk, c.p2pkh);
-        let fee = mesh.ask(json!({"do": "fee", "chain": key}), Vec::new())?.json()?;
-        let per_kb = fee["fee_per_kb"].as_u64().ok_or("the arcade gave no fee rate")?;
-        let dust = fee["dust"].as_u64().unwrap_or(0);
+        let (per_kb, dust) = fee_rules(mesh, p, key)?;
         if specs.iter().any(|s| s.value < dust && !s.script.starts_with(&[0x6a])) {
             return Err(format!("an amount is below {}'s smallest output", c.name));
         }
-        let coins: Vec<Utxo> = self.coins(mesh, key, &from)?.into_iter().filter(|c| c.free).map(|c| c.coin).collect();
+        // (Coins every arcade asked agrees are free, with the same value: AB-03.)
+        let (coins, checked) = self.clean_coins(mesh, key, &from, crate::inscribe::SMALL)?;
         let sent: u64 = specs.iter().map(|s| s.value).sum();
         let (chosen, final_outs) = spend(p, specs, &pk, &coins, per_kb, dust, more)?;
         let have: u64 = chosen.iter().map(|u| u.value).sum();
@@ -772,11 +826,11 @@ impl Wallet {
             spent: chosen.iter().map(|u| u.outpoint).collect(),
             back: back.map(|(i, o)| Utxo { outpoint: OutPoint { txid: tx.txid, vout: i as u32 }, value: o.value, script: o.script.clone() }).collect(),
         };
-        Ok(Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: have - out_total, sent, note })
+        Ok(Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: have - out_total, sent, note, checked })
     }
 
     /// Pays from an added wallet: one payment, the change back to it.
-    pub fn pay_more(&self, mesh: &Mesh, key: &str, from: &str, to: &str, value: u64) -> Result<Value, String> {
+    pub fn pay_more(&self, mesh: &Mesh, key: &str, from: &str, to: &str, value: u64, go: Option<u64>) -> Result<Value, String> {
         let m = self.with(|o| o.more.iter().find(|m| m.c.key == key && m.address == from).cloned().ok_or_else(|| "not an address of this wallet".into()))?;
         let p = m.c.p.ok_or("not a chain the browser sends on")?;
         if !m.compressed {
@@ -784,13 +838,11 @@ impl Wallet {
         }
         let script = |a: &str| arcade_ledger::address::script_for_address(p, a.trim()).ok_or_else(|| format!("{a} is not a {} address", m.c.name));
         let (to_script, ours) = (script(to)?, script(from)?);
-        let fee = mesh.ask(json!({"do": "fee", "chain": key}), Vec::new())?.json()?;
-        let per_kb = fee["fee_per_kb"].as_u64().ok_or("the arcade gave no fee rate")?;
-        let dust = fee["dust"].as_u64().unwrap_or(0);
+        let (per_kb, dust) = fee_rules(mesh, p, key)?;
         if value < dust.max(1) {
             return Err(format!("an amount is below {}'s smallest output", m.c.name));
         }
-        let coins: Vec<Utxo> = self.coins(mesh, key, from)?.into_iter().filter(|c| c.free).map(|c| c.coin).collect();
+        let (coins, checked) = self.clean_coins(mesh, key, from, crate::inscribe::SMALL)?;
         let tx = arcade_wallet::tx::build_send_keyhash(p, &to_script, value, &m.key, &coins, &ours, per_kb, dust, now() as u32)?;
         let spent: Vec<OutPoint> = tx.inputs.iter().map(|i| i.prevout).collect();
         let have: u64 = coins.iter().filter(|c| spent.contains(&c.outpoint)).map(|c| c.value).sum();
@@ -802,9 +854,8 @@ impl Wallet {
             spent,
             back: back.map(|(i, o)| Utxo { outpoint: OutPoint { txid: tx.txid, vout: i as u32 }, value: o.value, script: ours.clone() }).collect(),
         };
-        let plan = Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: have.saturating_sub(tx.outputs.iter().map(|o| o.value).sum()), sent: value, note };
-        let txid = self.send(mesh, key, &plan, Vec::new())?;
-        Ok(json!({"txid": txid, "fee": plan.fee, "sent": value}))
+        let plan = Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: have.saturating_sub(tx.outputs.iter().map(|o| o.value).sum()), sent: value, note, checked };
+        self.finish(mesh, key, plan, go, json!({}))
     }
 
     /// The coins of address `from` on chain `key`, each once: as the arcade lists them, with this browser's own payments
@@ -852,7 +903,8 @@ impl Wallet {
 
     /// Every coin of `from` in a block, the ones carrying an inscription or dunes too.
     pub(crate) fn settled(&self, mesh: &Mesh, key: &str, from: &str) -> Result<Vec<Utxo>, String> {
-        Ok(self.coins(mesh, key, from)?.into_iter().filter(|c| !c.waiting).map(|c| c.coin).collect())
+        let coins = self.coins(mesh, key, from)?.into_iter().filter(|c| !c.waiting).map(|c| c.coin).collect();
+        self.prove(mesh, key, coins, 1)
     }
 
     /// The inscribing jobs' coins, from now on (inscribe.rs).
@@ -869,18 +921,103 @@ impl Wallet {
     /// every arcade asked (a second one when there is one that can say). With one arcade's word only, none as small as
     /// those such things sit on (`small`). Also how many arcades said so.
     pub fn clean_coins(&self, mesh: &Mesh, key: &str, from: &str, small: u64) -> Result<(Vec<Utxo>, usize), String> {
-        let ask = json!({"do": "coins", "chain": key, "addresses": [from]});
+        self.clean_coins_of(mesh, key, &[from.to_string()], small)
+    }
+
+    /// [`Wallet::clean_coins`] for several of this wallet's addresses on `key` at once (a payment from every address
+    /// type). Every coin also has its value proved ([`Wallet::prove`]).
+    pub fn clean_coins_of(&self, mesh: &Mesh, key: &str, addrs: &[String], small: u64) -> Result<(Vec<Utxo>, usize), String> {
+        let ask = json!({"do": "coins", "chain": key, "addresses": addrs});
         let (mut lists, mut why) = (Vec::new(), String::new());
         for (_, r) in mesh.each(&ask, &[], 3) {
-            match r.and_then(|r| r.json()).and_then(|v| listed(&v["addresses"][from])) {
-                Ok(l) => lists.push(self.ours(l, key, from)),
+            let got = r.and_then(|r| r.json()).and_then(|v| {
+                let mut all = Vec::new();
+                for a in addrs {
+                    all.extend(self.ours(listed(&v["addresses"][a.as_str()])?, key, a));
+                }
+                Ok(all)
+            });
+            match got {
+                Ok(l) => lists.push(l),
                 Err(e) => why = e,
             }
         }
         if lists.is_empty() {
             return Err(format!("couldn't read your coins: {why}"));
         }
-        Ok((agreed(&lists, small), lists.len()))
+        // (A send of several types names one address; what it spent of the others goes too.)
+        let (own, spent) = {
+            let sent = self.sent.lock().unwrap();
+            let mine = sent.iter().filter(|s| s.chain == key && s.at.elapsed() < SENT_FRESH);
+            let own: HashSet<OutPoint> = mine.clone().flat_map(|s| s.back.iter().map(|b| b.outpoint)).collect();
+            let spent: HashSet<OutPoint> = sent.iter().filter(|s| s.chain == key && addrs.contains(&s.from)).flat_map(|s| s.spent.iter().copied()).collect();
+            (own, spent)
+        };
+        let coins: Vec<Utxo> = agreed(&lists, small, &own).into_iter().filter(|u| !spent.contains(&u.outpoint)).collect();
+        Ok((self.prove(mesh, key, coins, lists.len())?, lists.len()))
+    }
+
+    /// Coins with each Legacy coin's value and script read from its own previous transaction (an arcade's
+    /// `explorer.raw_txs`), which must hash to the coin's txid: a Legacy signature doesn't cover the value it spends, so
+    /// an arcade that gave a smaller value would turn the rest into fee (security review AB-02). A different value is an
+    /// error and nothing is signed. Change of this browser's own payments is known already, and so is every coin proved
+    /// once. A coin that can't be proved (explorer reads need an @name) is kept only when at least two arcades gave the
+    /// same value for it, or on ARCADE, where the @name's own claim is paid.
+    pub(crate) fn prove(&self, mesh: &Mesh, key: &str, coins: Vec<Utxo>, agreeing: usize) -> Result<Vec<Utxo>, String> {
+        let c = chain(key).ok_or("not a chain this wallet has")?;
+        let Some(p) = tx_params(c) else { return Ok(coins) };
+        let own: HashSet<OutPoint> = self.sent.lock().unwrap().iter().filter(|s| s.chain == key).flat_map(|s| s.back.iter().map(|b| b.outpoint)).collect();
+        let mut need: Vec<arcade_chain::Hash256> = Vec::new();
+        {
+            let known = self.proven.lock().unwrap();
+            let mut by_value: Vec<&Utxo> = coins.iter().filter(|u| legacy(&u.script) && !own.contains(&u.outpoint) && !known.contains_key(&u.outpoint)).collect();
+            by_value.sort_by(|a, b| b.value.cmp(&a.value));
+            for u in by_value {
+                if !need.contains(&u.outpoint.txid) && need.len() < PROVE_MOST {
+                    need.push(u.outpoint.txid);
+                }
+            }
+        }
+        // (Four at a time: an arcade lending a chain fetches at most four blocks for one answer.)
+        for part in need.chunks(4) {
+            let ask = json!({"do": "x", "chain": key, "cmd": "explorer.raw_txs", "req": {"txids": part.iter().map(|h| h.to_hex()).collect::<Vec<_>>()}});
+            let Ok(v) = mesh.ask(ask, Vec::new()).and_then(|r| r.json()) else { continue };
+            for t in v["txs"].as_array().into_iter().flatten() {
+                let Some(raw) = t["hex"].as_str().and_then(|h| hex::decode(h).ok()) else { continue };
+                let Ok(tx) = arcade_chain::Tx::parse_with(&raw, &p.format) else { continue };
+                // (The txid is the hash of these bytes: only the transaction asked for can match.)
+                if !part.contains(&tx.txid) {
+                    continue;
+                }
+                let mut known = self.proven.lock().unwrap();
+                for u in coins.iter().filter(|u| u.outpoint.txid == tx.txid) {
+                    if let Some(o) = tx.outputs.get(u.outpoint.vout as usize) {
+                        known.insert(u.outpoint, (o.value, o.script_pubkey.clone()));
+                    }
+                }
+            }
+        }
+        let known = self.proven.lock().unwrap();
+        let mut out = Vec::with_capacity(coins.len());
+        for u in coins {
+            if !legacy(&u.script) || own.contains(&u.outpoint) {
+                out.push(u);
+                continue;
+            }
+            match known.get(&u.outpoint) {
+                Some((v, s)) if *v == u.value && *s == u.script => out.push(u),
+                Some((v, _)) => {
+                    return Err(format!(
+                        "an arcade gave the wrong value for one of your coins ({} instead of {}), so nothing was signed. Try again in a moment; if it keeps happening, an arcade you're linked to is giving false answers",
+                        fmt_amount(u.value),
+                        fmt_amount(*v)
+                    ))
+                }
+                None if agreeing >= 2 || matches!(key, "arc" | "arctest") => out.push(u),
+                None => {}
+            }
+        }
+        Ok(out)
     }
 
     /// What address `from` can spend on chain `key` now, and how much more is waiting for a block.
@@ -945,7 +1082,7 @@ impl Wallet {
     /// (arcaded coinsend.rs own_spend): the coins of the type shown, or of every type with `all_kinds`, each signed by
     /// its own key (arcade_wallet tx::sign_keys: legacy, BIP143 SegWit, BIP341 Taproot key path), the change back to
     /// the type shown, and every input checked (tx::verify_keyhash) before it is sent.
-    pub fn pay_kinds(&self, mesh: &Mesh, key: &str, to: &str, value: u64, all_kinds: bool) -> Result<Value, String> {
+    pub fn pay_kinds(&self, mesh: &Mesh, key: &str, to: &str, value: u64, all_kinds: bool, go: Option<u64>) -> Result<Value, String> {
         let c = chain(key).ok_or("not a chain this wallet has")?;
         let p = c.p.ok_or("not a chain the browser sends on")?;
         let (pref, own, ks) = self.with(|o| {
@@ -955,14 +1092,12 @@ impl Wallet {
         let change_addr = own.iter().find(|(k, _)| *k == pref).map(|x| x.1.clone()).ok_or("no address of that type")?;
         let script = |a: &str| arcade_ledger::address::script_for_address(p, a.trim()).ok_or_else(|| format!("{a} is not a {} address", c.name));
         let (to_script, change) = (script(to)?, script(&change_addr)?);
-        let fee = mesh.ask(json!({"do": "fee", "chain": key}), Vec::new())?.json()?;
-        let per_kb = fee["fee_per_kb"].as_u64().ok_or("the arcade gave no fee rate")?;
-        let dust = fee["dust"].as_u64().unwrap_or(0);
+        let (per_kb, dust) = fee_rules(mesh, p, key)?;
         if value < dust.max(1) {
             return Err(format!("an amount is below {}'s smallest output", c.name));
         }
         let addrs: Vec<String> = own.iter().filter(|(k, _)| all_kinds || *k == pref).map(|x| x.1.clone()).collect();
-        let coins: Vec<Utxo> = self.coins_of(mesh, key, &addrs)?.into_iter().filter(|x| x.free).map(|x| x.coin).collect();
+        let (coins, checked) = self.clean_coins_of(mesh, key, &addrs, crate::inscribe::SMALL)?;
         let tx = arcade_wallet::tx::build_send_outputs(p, &[(&to_script[..], value)], &ks, &coins, &change, per_kb, dust, now() as u32).map_err(|e| {
             if !all_kinds && own.len() > 1 { format!("{e} (only the {} address's coins are spent: tick \"Spend from every address type\" to use the others)", pref.label()) } else { e }
         })?;
@@ -979,9 +1114,8 @@ impl Wallet {
             spent: spent_coins.iter().map(|u| u.outpoint).collect(),
             back: back.map(|(i, o)| Utxo { outpoint: OutPoint { txid: tx.txid, vout: i as u32 }, value: o.value, script: change.clone() }).collect(),
         };
-        let plan = Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: have.saturating_sub(tx.outputs.iter().map(|o| o.value).sum()), sent: value, note };
-        let txid = self.send(mesh, key, &plan, Vec::new())?;
-        Ok(json!({"txid": txid, "fee": plan.fee, "sent": value, "kind": pref.id()}))
+        let plan = Plan { hex: hex::encode(&tx.raw), txid: tx.txid.to_hex(), fee: have.saturating_sub(tx.outputs.iter().map(|o| o.value).sum()), sent: value, note, checked };
+        self.finish(mesh, key, plan, go, json!({"kind": pref.id()}))
     }
 }
 
@@ -1114,6 +1248,8 @@ fn listed(a: &Value) -> Result<Vec<Coin>, String> {
 /// it. After that the arcade's own list is the word (it lists a waiting transaction's change itself); a payment it
 /// doesn't know by then was dropped, and its change never came (counted on, it made balances climb, 22 Dec 2026).
 const SENT_FRESH: std::time::Duration = std::time::Duration::from_secs(120);
+/// At most this many transactions are read to prove coins' values for one payment ([`Wallet::prove`]).
+const PROVE_MOST: usize = 64;
 
 /// `coins` with the payments `sent` (oldest first) taken in: only fresh ones, and of payments spending the same coin
 /// only the newest (only one of them can ever be in a block).
@@ -1134,9 +1270,17 @@ fn with_sent<'a>(mut coins: Vec<Coin>, sent: impl Iterator<Item = &'a Sent>) -> 
 }
 
 /// The coins every list has as confirmed and free; with one list only, none up to `small`.
-fn agreed(lists: &[Vec<Coin>], small: u64) -> Vec<Utxo> {
-    let ok = |l: &Vec<Coin>, o: &OutPoint| l.iter().any(|c| c.coin.outpoint == *o && c.free && !c.waiting);
-    lists.first().into_iter().flatten().filter(|c| lists.iter().all(|l| ok(l, &c.coin.outpoint)) && (lists.len() > 1 || c.coin.value > small)).map(|c| c.coin.clone()).collect()
+/// (Every list must give the coin the same value and script too: AB-02. Change of this browser's own payments, `own`,
+/// may be spent before it is in a block, as before.)
+fn agreed(lists: &[Vec<Coin>], small: u64, own: &HashSet<OutPoint>) -> Vec<Utxo> {
+    let ok = |l: &Vec<Coin>, u: &Utxo| l.iter().any(|c| c.coin.outpoint == u.outpoint && c.coin.value == u.value && c.coin.script == u.script && c.free && (!c.waiting || own.contains(&u.outpoint)));
+    lists
+        .first()
+        .into_iter()
+        .flatten()
+        .filter(|c| lists.iter().all(|l| ok(l, &c.coin)) && (lists.len() > 1 || c.coin.value > small || own.contains(&c.coin.outpoint)))
+        .map(|c| c.coin.clone())
+        .collect()
 }
 
 /// An address of this wallet and its key, to sign one transaction.
@@ -1159,7 +1303,7 @@ impl Signer {
             spent: ins.iter().map(|u| u.outpoint).collect(),
             back: back.map(|(i, o)| Utxo { outpoint: OutPoint { txid: t.txid, vout: i as u32 }, value: o.value, script: self.own.clone() }).collect(),
         };
-        Plan { hex: hex::encode(&t.raw), txid: t.txid.to_hex(), fee, sent: 0, note }
+        Plan { hex: hex::encode(&t.raw), txid: t.txid.to_hex(), fee, sent: 0, note, checked: 0 }
     }
 
     /// [`Signer::plan`], with outputs `keep` never counted as change to spend (hdplay.rs: a bought crate's coin).
@@ -1176,6 +1320,8 @@ pub struct Plan {
     pub txid: String,
     pub fee: u64,
     pub sent: u64,
+    /// How many arcades agreed on the coins it spends (0: not told).
+    pub checked: usize,
 }
 
 /// New words for a new wallet.
@@ -1299,10 +1445,20 @@ mod tests {
         let a = vec![c(1, 5_000_000, false, true), c(2, 5_000_000, false, true), c(3, 100_000, false, true), c(4, 5_000_000, true, true), c(5, 9, false, true)];
         let b = vec![c(1, 5_000_000, false, true), c(2, 5_000_000, false, false), c(3, 100_000, false, true), c(4, 5_000_000, false, true)];
         let ns = |v: Vec<Utxo>| v.iter().map(|u| u.outpoint.txid.0[0]).collect::<Vec<_>>();
-        assert_eq!(ns(agreed(&[a.clone(), b], 1_000_000)), [1, 3]);
+        let none = HashSet::new();
+        assert_eq!(ns(agreed(&[a.clone(), b.clone()], 1_000_000, &none)), [1, 3]);
         // One arcade's word: not the small ones either.
-        assert_eq!(ns(agreed(&[a], 1_000_000)), [1, 2]);
-        assert!(agreed(&[], 0).is_empty());
+        assert_eq!(ns(agreed(&[a.clone()], 1_000_000, &none)), [1, 2]);
+        assert!(agreed(&[], 0, &none).is_empty());
+        // Two arcades giving one coin different values: not spent (AB-02).
+        let mut lie = b.clone();
+        lie[0].coin.value = 4_000_000;
+        assert_eq!(ns(agreed(&[a.clone(), lie], 1_000_000, &none)), [3]);
+        // This browser's own change, still waiting: spendable when every arcade lists it.
+        let own: HashSet<OutPoint> = [a[3].coin.outpoint].into_iter().collect();
+        let mut b4 = b.clone();
+        b4[3].waiting = true;
+        assert_eq!(ns(agreed(&[a.clone(), b4], 1_000_000, &own)), [1, 3, 4]);
     }
 
     #[test]

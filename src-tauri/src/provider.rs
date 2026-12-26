@@ -25,12 +25,50 @@
 
 use crate::{inscribe, wallet, AppState};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::http::{Request, Response};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const SCRIPT: &str = include_str!("../web3/provider.js");
+
+/// Where provider.js has the tab's key put in.
+const KEY_MARK: &str = "__ARCADE_TAB_KEY__";
+
+/// Each tab's wallet key (security review AB-05): written into the copy of provider.js the tab is made with, which keeps
+/// it in the top frame only, and asked of every call from a page that isn't the browser's own. A frame inside an
+/// on-chain page sends the same Origin as the page ("null": both are sandboxed), but it never has the key.
+static TAB_KEYS: std::sync::LazyLock<Mutex<HashMap<String, String>>> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Each tab's page as of its last load that took over the tab (AB-08): the address a tab reports changes as soon as a
+/// new page is asked for, while the old one still runs, so a call is the page's whose load was committed last.
+static PAGES: std::sync::LazyLock<Mutex<HashMap<String, tauri::Url>>> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// provider.js for a new tab `label`, with a new key of its own.
+pub fn script_for(label: &str) -> String {
+    use rand::RngCore;
+    let key = format!("{:016x}{:016x}", rand::rngs::OsRng.next_u64(), rand::rngs::OsRng.next_u64());
+    TAB_KEYS.lock().unwrap().insert(label.to_string(), key.clone());
+    SCRIPT.replace(KEY_MARK, &key)
+}
+
+/// A page took over tab `label` (its load was committed: WebView2 ContentLoading, WebKit Committed).
+pub fn page_started(label: &str, url: &tauri::Url) {
+    PAGES.lock().unwrap().insert(label.to_string(), url.clone());
+}
+
+/// Tab `label` is gone.
+pub fn tab_closed(label: &str) {
+    TAB_KEYS.lock().unwrap().remove(label);
+    PAGES.lock().unwrap().remove(label);
+}
+
+/// Whether a call to tab `label`'s wallet carries the tab's key (`t` in its query).
+fn keyed(label: &str, query: Option<&str>) -> bool {
+    let given = query.unwrap_or("").split('&').find_map(|kv| kv.strip_prefix("t=")).unwrap_or("");
+    TAB_KEYS.lock().unwrap().get(label).is_some_and(|k| !given.is_empty() && k.as_bytes() == given.as_bytes())
+}
 
 fn out(code: u16, origin: &str, v: &Value) -> Response<Vec<u8>> {
     Response::builder()
@@ -67,7 +105,12 @@ pub fn caller(app: &AppHandle, label: &str, origin_header: Option<&str>) -> Resu
         return Err("not from a tab".into());
     }
     let wv = app.get_webview(label).ok_or("no such tab")?;
-    let url = wv.url().map_err(|e| e.to_string())?;
+    // (The page whose load took over the tab last, not the address being loaded: AB-08.)
+    let committed = PAGES.lock().unwrap().get(label).cloned();
+    let url = match committed {
+        Some(u) => u,
+        None => wv.url().map_err(|e| e.to_string())?,
+    };
     let top = url.origin().ascii_serialization();
     if crate::web3::ours(&url) {
         let path = url.path().to_string();
@@ -108,6 +151,24 @@ pub fn caller(app: &AppHandle, label: &str, origin_header: Option<&str>) -> Resu
         return Err("a frame can't use the wallet of the page around it".into());
     }
     Ok(Caller { shown: url.host_str().unwrap_or(&top).to_string(), origin: top, ours: false })
+}
+
+/// What a message a site asks to have signed would be, when it is one of Arcade's own proofs made with the same key and
+/// the same words: the proof that a node is run by this @name, an ARCADE ID signature, a wallet proof, a vault login
+/// (security review AB-07). Signed for a site, it would let the site's node pass as the user's.
+pub fn reserved_message(msg: &str) -> Option<&'static str> {
+    let m = msg.trim_start().to_ascii_lowercase();
+    [
+        ("arcade operator", "the proof that an arcade is run by your @name"),
+        ("arcade id signed message", "an ARCADE ID signature"),
+        ("arcade id:", "an ARCADE ID signature"),
+        ("arcade wallet proof", "a proof of your wallet"),
+        ("arcade vault", "a vault login"),
+        ("arcade signed message", "an Arcade signed message"),
+    ]
+    .iter()
+    .find(|(p, _)| m.starts_with(p))
+    .map(|(_, what)| *what)
 }
 
 /// Ask the user in the sidebar; true when they approve.
@@ -256,6 +317,12 @@ pub fn handle(app: &AppHandle, label: &str, req: Request<Vec<u8>>) -> Response<V
     if req.method() == "OPTIONS" {
         return out(204, &cors, &Value::Null);
     }
+    // Only a page's own fetch: POST, saying where it comes from. A picture or link in a page (a GET, or no Origin)
+    // never reaches the wallet (security review AB-12).
+    #[cfg(not(feature = "phone"))]
+    if req.method() != "POST" || origin_header.is_none() {
+        return out(405, &cors, &json!({"error": "the wallet takes POST requests from a page only", "code": 4100}));
+    }
     let st: Arc<AppState> = app.state::<Arc<AppState>>().inner().clone();
     let method = req.uri().path().trim_start_matches('/').to_string();
     // The "i" on an on-chain page: it only opens the browser's own panel about the page in front, whoever asks.
@@ -268,6 +335,12 @@ pub fn handle(app: &AppHandle, label: &str, req: Request<Vec<u8>>) -> Response<V
         Ok(c) => c,
         Err(e) => return out(403, &cors, &json!({"error": e, "code": 4100})),
     };
+    // A page that isn't ours calls with its tab's key, which only its top frame has (AB-05). (Our own pages carry our
+    // origin, which a sandboxed frame inside them can't.)
+    #[cfg(not(feature = "phone"))]
+    if !c.ours && !keyed(label, req.uri().query()) {
+        return out(403, &cors, &json!({"error": "a frame can't use the wallet of the page around it", "code": 4100}));
+    }
     // Split view: only the pane in focus may use the wallet (a game in the other pane keeps its rooms going).
     let r = if crate::pane_asleep(app, label) && !PANE_ASLEEP_OK.contains(&method.as_str()) {
         Err(PANE_ASLEEP.to_string())
@@ -294,10 +367,39 @@ pub const PANE_ASLEEP: &str = "click this page first: in split view only the pag
 /// What it may still do: its keys to the browser, and the rooms it is in already (no wallet in those).
 const PANE_ASLEEP_OK: &[&str] = &["_key", "rt_poll", "rt_send", "rt_fast", "rt_lanes", "rt_leave"];
 
+/// The keys a page passes on to the browser (provider.js), and "pointer" (a click on the page).
+const SHORTCUTS: &[&str] = &[
+    "pointer", "f6", "f10", "f11", "f12", "ctrl+t", "ctrl+w", "ctrl+l", "ctrl+d", "ctrl+s", "ctrl+o", "ctrl+f", "ctrl+h", "ctrl+j", "ctrl+p",
+    "ctrl+tab", "ctrl+shift+tab", "ctrl+shift+t", "ctrl+shift+n", "ctrl+shift+b",
+];
+
+/// Whether tab `label` may pass on another key now: 5 a second at most.
+fn key_pace(label: &str) -> bool {
+    static SEEN: std::sync::LazyLock<Mutex<HashMap<String, Vec<std::time::Instant>>>> = std::sync::LazyLock::new(Default::default);
+    let now = std::time::Instant::now();
+    let mut m = SEEN.lock().unwrap();
+    m.retain(|_, v| v.last().is_some_and(|t| now.duration_since(*t).as_secs() < 5));
+    let v = m.entry(label.to_string()).or_default();
+    v.retain(|t| now.duration_since(*t).as_millis() < 1000);
+    if v.len() >= 5 {
+        return false;
+    }
+    v.push(now);
+    true
+}
+
 fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &str, p: &Value) -> Result<Value, String> {
     match method {
         "_key" => {
-            let k: String = p["key"].as_str().unwrap_or("").chars().take(24).collect();
+            // Only the browser's own shortcuts, and no faster than a person presses keys (security review AB-13: a page
+            // can't close tabs or open the developer tools by itself; provider.js passes on real key presses only).
+            let k = p["key"].as_str().unwrap_or("");
+            if !SHORTCUTS.contains(&k) {
+                return Err("not a shortcut of the browser".into());
+            }
+            if !key_pace(label) {
+                return Err("too many keys at once".into());
+            }
             let _ = app.emit_to(crate::frame_of(app, label).as_str(), "key", json!({"key": k, "tab": label}));
             Ok(json!({}))
         }
@@ -389,6 +491,20 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
             Ok(json!({}))
         }
         // The site's login page: its own logins, to fill its own form. Locked: asked once per tab and site to unlock.
+        // Whether there is a saved login for this site, and its user name when the wallet is open: the page shows its
+        // small "Log in with saved details" box, and only a click on it fills the form in (_pw_fill). Nothing is filled
+        // in by itself (security review AB-14).
+        "_pw_users" => {
+            pw_page(st, label, c)?;
+            if crate::read_store(&st.dir, "settings")["pw_off"] == json!(true) || !crate::passwords::has(&st.dir, &c.origin) {
+                return Ok(json!({"users": []}));
+            }
+            if st.wallet.locked() {
+                return Ok(json!({"users": [""], "locked": true}));
+            }
+            let list = crate::passwords::load(&st.dir, &*st.wallet.file_key()?)?;
+            Ok(json!({"users": crate::passwords::users_for(&list, &c.origin)}))
+        }
         "_pw_fill" => {
             pw_page(st, label, c)?;
             if !crate::passwords::has(&st.dir, &c.origin) {
@@ -417,7 +533,7 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
         "connect" => {
             let w = chain_of(st, c, p)?;
             if !(st.grants.has(&c.origin, w.key) && !st.wallet.locked()) {
-                approve(st, app, label, c, "connect", json!({"chain": w.key, "name": w.name, "unit": w.unit, "onchain": onchain(c)}))?;
+                approve(st, app, label, c, "connect", json!({"chain": w.key, "name": w.name, "unit": w.unit, "onchain": onchain(c), "tag": st.settings_tag()}))?;
                 st.grants.add(&c.origin, w.key);
             }
             let address = st.wallet.address(w.key)?;
@@ -589,6 +705,9 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
             if msg.len() > 8192 {
                 return Err("the message is too long (8 KB at most)".into());
             }
+            if let Some(what) = reserved_message(msg) {
+                return Err(format!("a site can't ask for that: {what} is signed by the browser itself, never for a site"));
+            }
             approve(st, app, label, c, "sign", json!({"chain": w.key, "name": w.name, "message": msg, "onchain": onchain(c)}))?;
             let (address, signature) = st.wallet.sign_message(w.key, msg)?;
             Ok(json!({"chain": w.key, "address": address, "signature": signature}))
@@ -639,7 +758,7 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
                 })
                 .collect();
             if !auto {
-            approve(st, app, label, c, "send", json!({"chain": w.key, "name": w.name, "unit": w.unit, "onchain": onchain(c), "label": p["label"].as_str().map(|l| l.chars().filter(|c| !c.is_control()).take(80).collect::<String>()), "outputs": shown, "fee": wallet::fmt_amount(plan.fee), "total": wallet::fmt_amount(plan.sent + plan.fee), "sign_only": sign_only}))?;
+            approve(st, app, label, c, "send", json!({"chain": w.key, "name": w.name, "unit": w.unit, "onchain": onchain(c), "label": p["label"].as_str().map(|l| l.chars().filter(|c| !c.is_control()).take(80).collect::<String>()), "outputs": shown, "fee": wallet::fmt_amount(plan.fee), "total": wallet::fmt_amount(plan.sent + plan.fee), "sign_only": sign_only, "checked": plan.checked}))?;
             }
             if sign_only {
                 return Ok(json!({"chain": w.key, "hex": plan.hex, "txid": plan.txid, "fee": wallet::fmt_amount(plan.fee)}));
@@ -1080,7 +1199,7 @@ fn ask_v1(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, p: &Valu
         "connect" => {
             let w = wallet::chain(&chain).ok_or("chain required")?;
             if !(st.grants.has(&c.origin, w.key) && !st.wallet.locked()) {
-                approve(st, app, label, c, "connect", json!({"chain": w.key, "name": w.name, "unit": w.unit, "onchain": onchain(c)}))?;
+                approve(st, app, label, c, "connect", json!({"chain": w.key, "name": w.name, "unit": w.unit, "onchain": onchain(c), "tag": st.settings_tag()}))?;
                 st.grants.add(&c.origin, w.key);
             }
             Ok(json!({"address": st.wallet.address(w.key)?, "chain": w.key}))
@@ -1135,7 +1254,7 @@ fn inscribing(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, meth
         // Whose wallet an @name, a name on the chain or an address is (payto.rs).
         "_ins_who" => {
             let w = chain_of(st, c, p)?;
-            crate::payto::resolve(&st.mesh, st.wallet.address(w.key).ok(), w.key, p["to"].as_str().unwrap_or(""))
+            crate::payto::resolve(&st.mesh, st.wallet.address(w.key).ok(), w.key, p["to"].as_str().unwrap_or(""), Some(&st.dir))
         }
         "_ins_quote" => inscribe::quote(&st.mesh, chain_of(st, c, p)?, &wants(p)?),
         "_ins_go" => {
@@ -1286,6 +1405,15 @@ mod save_tests {
 
 #[cfg(test)]
 mod rooms_game_tests {
+
+    #[test]
+    fn a_site_cant_have_arcade_proofs_signed() {
+        assert!(super::reserved_message("arcade operator\nnode aa11\nhandle @me\nchain arctest").is_some());
+        assert!(super::reserved_message("  ARCADE Operator\nnode x").is_some());
+        assert!(super::reserved_message("ARCADE ID signed message\nsite: x").is_some());
+        assert!(super::reserved_message("Log in to example.com at 12:00").is_none());
+        assert!(super::reserved_message("my arcade operator story").is_none());
+    }
     use super::*;
 
     fn c(origin: &str) -> Caller {

@@ -54,7 +54,7 @@ pub fn call(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
             Ok(Value::Null)
         }
         "node_wallet_get" => run!(node_wallet_get),
-        "node_wallet_set" => run!(node_wallet_set, on, http, mesh, cookie),
+        "node_wallet_set" => run!(node_wallet_set, on),
         "update_state" => run!(update_state),
         "update_check" => wait!(update_check),
         "update_now" => wait!(update_now),
@@ -69,7 +69,7 @@ pub fn call(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
         "wallet_addresses" => run!(wallet_addresses),
         "wallet_balances" => run!(wallet_balances),
         "wallet_balance" => wait!(wallet_balance, chain, address, quick),
-        "wallet_send" => wait!(wallet_send, chain, to, amount, from, every),
+        "wallet_send" => wait!(wallet_send, chain, to, amount, from, every, maxFee),
         "wallet_kinds" => wait!(wallet_kinds, chain),
         "wallet_set_kind" => run!(wallet_set_kind, chain, kind),
         "hold_texts" => wait!(hold_texts, chain, ids),

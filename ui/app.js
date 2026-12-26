@@ -93,8 +93,8 @@ function updateHtml() {
     ${u.error ? `<div class="err">Couldn't look: ${esc(u.error)}</div>` : ''}
     ${UPD.msg ? `<div class="muted">${esc(UPD.msg)}</div>` : ''}
     <div class="muted">${u.checked_at ? 'Looked ' + ago(u.checked_at) + '. ' : ''}<a data-act="updcheck">${UPD.busy && u.state === 'checking' ? 'Looking…' : 'Check now'}</a></div>
-    ${u.can_auto ? `<label class="muted"><input type="checkbox" id="s_autoup" ${u.auto ? 'checked' : ''}> Update by itself: install new signed releases as they come out</label>
-      <div class="muted">It waits until no inscription is going out, then the browser closes and opens again with your tabs.</div>` : ''}
+    ${u.can_auto ? `<label class="muted"><input type="checkbox" id="s_autoup" ${u.auto ? 'checked' : ''}> Update by itself: install new signed releases without asking</label>
+      <div class="muted">Off: you're asked before each update is installed. On: it waits until no inscription is going out, then the browser closes and opens again with your tabs.</div>` : ''}
     <div class="muted">Releases come from ${esc(u.repo)} on Arcade Git, read over the mesh. Only a release signed with the browser's release key and newer than this one is used, and each file is checked before it is opened.${window.PHONE ? ' Android shows its own Update screen, and only takes an update signed with the same key as this app.' : ''}</div></div>`;
 }
 async function loadUpdate(check) {
@@ -120,25 +120,65 @@ async function updateNow() {
   UPD.busy = false;
   await loadUpdate(false);
 }
-listen('update', ({ payload: p }) => {
+listen('update', async ({ payload: p }) => {
+  // A new signed release, downloaded: installed only when the user says so (security review AB-11).
+  if (p.state === 'ask') {
+    loadUpdate(false);
+    if (await ask(`Arcade Browser ${p.version} is ready`, `A new release, signed with the browser's release key ✓, has been downloaded.\n\nInstall it now? The browser closes and opens again with your tabs.`, 'Install now')) updateNow();
+    return;
+  }
   if (p.state === 'ready') toast(`Arcade Browser ${p.version} downloaded. It installs once no inscription is going out.`, 8000);
   if (p.state === 'soon') toast(`Arcade Browser ${p.version} installs in ${p.in} seconds: the browser closes and opens again with your tabs. Untick "Update by itself" in Settings to stop it.`, 15000);
   if (p.state === 'installing') toast(`Installing Arcade Browser ${p.version}…`, 15000);
   loadUpdate(false);
 });
 
-/** Settings: use the wallet and @name of the Arcade on this computer (nodewallet.rs). */
-function nodeWalletHtml(n) {
-  const state = n.now ? (n.open ? '<b>On now:</b> the node\'s wallet is open' + (S.wallet && S.wallet.tag ? ' as <b>@' + esc(S.wallet.tag) + '</b>' : '') + '.' : '<b>On now</b>, but the node\'s wallet isn\'t open' + (n.why ? ': ' + esc(n.why) : ' yet.')) : n.on ? 'On from the next start.' : '';
-  return `<div class="sec"><h4>Use my node's wallet</h4><div class="muted">For testing with the Arcade running on this computer: the browser links to that arcade only and uses its wallet and @name. To do that it reads the node's 12 words from it (over its /rpc, with the cookie the node keeps) and holds them in this browser's memory: never saved to disk here, gone when you turn this off or close the browser. It locks after the time you choose under Wallet (its words go from memory then); Unlock reads them from the node again. Your own wallet stays as it is. Turned off, the browser forgets the node's wallet and everything kept with it. Takes effect when the browser starts again.</div>
-    ${state ? `<div>${state}</div>` : ''}
-    <label class="muted"><input type="checkbox" id="nw_on" ${n.on ? 'checked' : ''}> Connect straight to my node and use its wallet</label>
-    <div class="muted">Its web port (for the wallet) and mesh port</div>
-    <input class="field mono" id="nw_http" placeholder="127.0.0.1:8420" value="${esc(n.http || '')}">
-    <input class="field mono" id="nw_mesh" placeholder="127.0.0.1:8421" value="${esc(n.mesh || '')}">
-    <div class="muted">The node's cookie file (empty: found by itself, in WSL or Windows)</div>
-    <input class="field mono" id="nw_cookie" placeholder="\\\\wsl.localhost\\…\\.local\\share\\arcade\\.cookie" value="${esc(n.cookie || '')}">
-    <button class="btn grey" data-act="nodewallet">Save</button></div>`;
+/** Settings › Connect the node's wallet: Login with ARCADE ID (arcadeid.rs). The browser never reads the node's 12
+ * words: it pairs with the Arcade app on this computer, as a website does with ARCADE ID, and the app asks its user to
+ * approve the one thing signed (the proof of the @name for this browser). */
+const AID = { st: null, code: null, busy: false, msg: '', timer: null };
+function arcadeIdHtml(nw, a) {
+  a = AID.st || a || {};
+  const was = nw && nw.was_on ? `<div class="muted">"Use my node's wallet" was on before this update. It's gone: the browser doesn't read your node's 12 words any more. Log in with ARCADE ID below instead.</div>` : '';
+  let body;
+  if (a.paired) {
+    body = `<div>Logged in with ARCADE ID as <b>@${esc(a.tag || '')}</b>${a.home && a.home.address ? ` <span class="muted mono">(${esc(a.home.address)})</span>` : ''}.</div>
+      ${a.proven ? `<div class="ok">✓ @${esc(a.tag || '')} is proven to arcades from this browser</div>` : `<div class="muted">To use @${esc(a.tag || '')} on the mesh, the Arcade app signs a proof for this browser once. It shows it to you first.</div>
+      <button class="btn" data-act="aidprove" ${AID.busy ? 'disabled' : ''}>${AID.busy ? 'Approve it in the Arcade app…' : `Prove @${esc(a.tag || '')} (approve in the Arcade app)`}</button>`}
+      <button class="btn grey" data-act="aidout">Log out</button>
+      <div class="muted">Payments, inscriptions and signatures for websites still use this browser's own wallet.</div>`;
+  } else if (AID.code) {
+    body = `<div>In the Arcade app, open <b>ARCADE ID</b> and paste this code where it takes a code from a site:</div>
+      <textarea class="field mono" readonly rows="3" id="aid_code">${esc(AID.code.code)}</textarea>
+      <button class="btn grey" data-act="aidcopy">Copy the code</button> <button class="btn grey" data-act="aidcancel">Cancel</button>
+      <div>Check the app shows <b>${esc(AID.code.number)}</b> and the name <b>arcade-browser.localhost</b>, then send it there. Waiting for the app…</div>`;
+  } else {
+    body = `<div class="muted">The Arcade app's web address on this computer</div>
+      <input class="field mono" id="aid_node" placeholder="127.0.0.1:8420" value="${esc((a.node) || '')}">
+      <button class="btn" data-act="aidstart" ${AID.busy ? 'disabled' : ''}>Login with ARCADE ID</button>`;
+  }
+  return `<div class="sec"><h4>Connect the node's wallet</h4>${was}
+    <div class="muted">Login with ARCADE ID uses the @name of your Arcade account without the browser ever holding its 12 words: they stay in the Arcade app, and the app asks you before it signs anything.</div>
+    ${body}${AID.msg ? `<div class="muted">${esc(AID.msg)}</div>` : ''}</div>`;
+}
+async function aidLoad() { try { AID.st = await invoke('arcade_id_state'); } catch (e) { AID.msg = String(e); } if (S.side === 'settings') renderSide(); }
+function aidWait() {
+  clearInterval(AID.timer);
+  AID.timer = setInterval(async () => {
+    try {
+      const r = await invoke('arcade_id_poll');
+      if (r.state === 'waiting') return;
+      clearInterval(AID.timer); AID.code = null;
+      if (r.state === 'paired') { AID.msg = `Paired with the Arcade app as @${r.tag}.`; await aidLoad(); return aidProve(); }
+    } catch (e) { clearInterval(AID.timer); AID.code = null; AID.msg = String(e); }
+    await aidLoad();
+  }, 2000);
+}
+async function aidProve() {
+  AID.busy = true; AID.msg = 'The Arcade app is showing what it would sign: approve it there.'; renderSide();
+  try { const r = await invoke('arcade_id_prove'); AID.msg = r && r.proven ? '' : (r && r.why) || ''; } catch (e) { AID.msg = String(e); }
+  AID.busy = false;
+  await aidLoad();
 }
 
 function lookHtml() {
@@ -2260,7 +2300,8 @@ function sheetHtml(a) {
   let title = '', what = '', warn = '', ok = 'Approve';
   if (a.kind === 'connect') {
     title = `<span class="site">${esc(a.site)}</span> wants to connect`;
-    what = `It will see your <b>${esc(d.name)}</b> address and its balance. It can ask you to sign or pay; each time you'll be asked here first.`;
+    // (Security review AB-16: what connecting hands over, all of it.)
+    what = `It will see your <b>${esc(d.name)}</b> address and its balance${d.tag ? `, and your @name <b>@${esc(d.tag)}</b>` : ''}. It can ask you to sign or pay; each time you'll be asked here first.`;
     ok = 'Connect';
   } else if (a.kind === 'online') {
     // A game's rooms (rooms.rs): asked once per site.
@@ -2276,7 +2317,8 @@ function sheetHtml(a) {
   } else if (a.kind === 'send') {
     title = d.sign_only ? `<span class="site">${esc(a.site)}</span> asks you to sign a payment` : `<span class="site">${esc(a.site)}</span> wants to send a transaction`;
     what = `${d.label ? `<div class="muted">The page calls it (not checked): <i>${esc(d.label)}</i></div>` : ''}<table>${(d.outputs || []).map((o) => o.data != null ? `<tr><td>Data on chain</td><td class="mono">${esc(o.text || o.data)}</td></tr>` : `<tr><td class="mono">${esc(o.to)}</td><td class="n">${esc(o.amount)} ${esc(d.unit)}</td></tr>`).join('')}
-      <tr><td>Network fee</td><td class="n">${esc(d.fee)} ${esc(d.unit)}</td></tr><tr><td><b>Total from your wallet</b></td><td class="n">${esc(d.total)} ${esc(d.unit)}</td></tr></table>`;
+      <tr><td>Network fee</td><td class="n">${esc(d.fee)} ${esc(d.unit)}</td></tr><tr><td><b>Total from your wallet</b></td><td class="n">${esc(d.total)} ${esc(d.unit)}</td></tr></table>
+      ${d.checked ? `<div class="muted">${d.checked > 1 ? `${esc(d.checked)} arcades checked that the coins it spends hold no inscriptions or tokens.` : 'Only one arcade could check the coins it spends, so your small coins, where inscriptions and tokens sit, are left out.'}</div>` : ''}`;
     warn = d.sign_only ? 'The site gets the signed payment and can send it whenever it likes: approve only what you mean to pay. Coins holding inscriptions are never spent.' : 'Once sent this can’t be undone. Coins holding inscriptions are never spent.';
     ok = d.sign_only ? 'Sign' : 'Send';
   } else if (a.kind === 'inscribe') {
@@ -2484,7 +2526,7 @@ function sideMarkup(b) {
       <textarea class="field" id="peers">${esc((m.peers || []).join('\n'))}</textarea><button class="btn" data-act="peers">Save and reconnect</button></div>
       <div class="sec"><h4>Developer: one arcade only</h4><div class="muted">For testing a build of Arcade: the browser links to this arcade and no other (it still needs a registered @name). Empty: the mesh as usual. Takes effect when the browser starts again.${m.dev_now ? ' <b>On now.</b>' : ''}</div>
       <input class="field mono" id="dev_arcade" placeholder="127.0.0.1:8421" value="${esc(m.dev_arcade || '')}"><button class="btn grey" data-act="devarcade">Save</button></div>
-      ${window.PHONE ? '' : nodeWalletHtml(m.node_wallet || {})}
+      ${window.PHONE ? '' : arcadeIdHtml(m.node_wallet, m.arcade_id)}
       ${lookHtml()}
       ${relayHtml()}
       <div class="sec"><h4>At start</h4><label class="muted"><input type="checkbox" id="s_welcome" ${S.settings.welcome === false ? '' : 'checked'}> Open the welcome guide when the browser starts</label></div>
@@ -2880,19 +2922,26 @@ async function act(what, el) {
         err('s_err', /^@|\./.test(to) ? 'Looking up the name…' : '');
         const view = walletView, who = await payee('s_to', a);
         if (view !== walletView || view.row !== a.id) return;
+        // Built and checked first, not sent: the sheet shows the real fee and total (security review AB-01).
+        const allKinds = !!($('s_all') && $('s_all').checked);
+        err('s_err', 'Working out the fee…');
+        let q;
+        try { q = await invoke('wallet_send', { chain: a.chain, to: who.address, amount: amt, from: a.address, every: allKinds, maxFee: null }); }
+        catch (e) { el.disabled = false; return err('s_err', String(e)); }
+        if (view !== walletView || view.row !== a.id) return;
         err('s_err', '');
         el.disabled = false;
-        if (!(await ask(`Send ${amt} ${a.unit}?`, `${who.text}\n\nThe network fee is added. This can't be undone.`, 'Send'))) return;
+        const checked = q.checked > 1 ? `Your coins were checked by ${q.checked} arcades.` : q.checked === 1 ? 'Your coins were checked by 1 arcade (no other one answered).' : '';
+        if (!(await ask(`Send ${amt} ${a.unit}?`, `${who.text}\n\nNetwork fee: ${q.fee_amount} ${a.unit}\nTotal: ${q.total} ${a.unit}${checked ? `\n\n${checked}` : ''}\n\nThis can't be undone.`, 'Send'))) return;
         const again = document.querySelector('#sidebody [data-act="send"]');
         if (again) again.disabled = true;
         let r;
-        const allKinds = !!($('s_all') && $('s_all').checked);
-        try { r = await invoke('wallet_send', { chain: a.chain, to: who.address, amount: amt, from: a.address, every: allKinds }); }
+        try { r = await invoke('wallet_send', { chain: a.chain, to: who.address, amount: amt, from: a.address, every: allKinds, maxFee: q.fee }); }
         finally { if (again) again.disabled = false; }
         walletView.sendMsg = '';
         walletView.pane = walletView.who = null;
         renderSide();
-        toast(`Sent · fee ${r.fee ? (r.fee / 1e8) : ''} · ${String(r.txid).slice(0, 12)}…`, 6000);
+        toast(`Sent · fee ${r.fee_amount || ''} ${a.unit} · ${String(r.txid).slice(0, 12)}…`, 6000);
         delete ADDR_KINDS.got[a.chain];
         return loadBalance(a.id);
       }
@@ -2904,14 +2953,18 @@ async function act(what, el) {
       }
       case 'updcheck': return loadUpdate(true);
       case 'updnow': return updateNow();
-      case 'nodewallet': {
-        const on = $('nw_on').checked;
-        el.disabled = true;
-        const r = await invoke('node_wallet_set', { on, http: v('nw_http').trim() || null, mesh: v('nw_mesh').trim() || null, cookie: v('nw_cookie').trim() || null });
-        el.disabled = false;
-        if (!on && r.now) { await refreshWallet(); }
-        return toast(on ? (r.now ? 'Saved. Close and open the browser to use the new address.' : 'From the next start the browser uses your node\'s wallet and links to your node only. Close and open the browser to use it.')
-          : (r.now ? 'Your node\'s wallet is forgotten here now. Close and open the browser to go back to your own wallet.' : 'Off: the browser keeps its own wallet.'), 8000);
+      case 'aidstart': {
+        AID.busy = true; AID.msg = ''; renderSide();
+        try { AID.code = await invoke('arcade_id_start', { node: v('aid_node').trim() || null }); aidWait(); } catch (e) { AID.msg = String(e); }
+        AID.busy = false;
+        return renderSide();
+      }
+      case 'aidcopy': await navigator.clipboard.writeText(AID.code ? AID.code.code : ''); return toast('Code copied: paste it in the Arcade app');
+      case 'aidcancel': clearInterval(AID.timer); AID.code = null; await invoke('arcade_id_cancel'); return renderSide();
+      case 'aidprove': return aidProve();
+      case 'aidout': {
+        if (!(await ask('Log out of ARCADE ID?', 'The browser forgets the pairing and the proof the Arcade app signed. To stop the app taking requests from it, unpair it in the Arcade app too.', 'Log out'))) return;
+        AID.st = null; await invoke('arcade_id_forget'); AID.msg = 'Logged out.'; return aidLoad();
       }
       case 'devarcade': {
         const at = v('dev_arcade').trim();

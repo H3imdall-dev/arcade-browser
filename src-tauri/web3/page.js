@@ -35,6 +35,8 @@ const make = (tag, o) => Object.assign(document.createElement(tag), o);
 const when = (t) => (t ? new Date(t * 1000).toLocaleString() : '');
 /** How long ago, in a word or two. */
 const ago = (t) => { if (!t) return ''; const d = Math.max(0, Date.now() / 1000 - t); return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' min ago' : d < 129600 ? Math.round(d / 3600) + ' h ago' : Math.round(d / 86400) + ' days ago'; };
+// A number an arcade sent, as a number only: never markup (security review AB-06).
+const nm = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString());
 const link = (href, text) => `<a href="${esc(href)}">${esc(text)}</a>`;
 const addrLink = (chain, a) => (a ? link(`/_/address/${chain}/${a}`, short(a, 12)) : '<span class="pill">no address</span>');
 const txLink = (chain, t) => link(`/_/tx/${chain}/${t}`, short(t, 12));
@@ -333,7 +335,7 @@ async function home() {
     if ((s.blocks || []).length) {
       // (An arcade that borrows the chain knows its blocks' headers only.)
       const txs = s.blocks.some((b) => b.txs != null), ins = s.blocks.some((b) => b.inscriptions != null);
-      put('blocks', `${all('blocks', 'Latest blocks')}<div class="card"><table><tr><th>Height</th><th>Time</th>${txs ? '<th class="num">Transactions</th>' : ''}${ins ? '<th class="num">Inscriptions</th>' : ''}</tr>${s.blocks.slice(0, 8).map((b) => `<tr><td>${link('/_/block/' + chain + '/' + b.height, b.height)}</td><td>${when(b.time)}</td>${txs ? `<td class="num">${b.txs == null ? '—' : b.txs}</td>` : ''}${ins ? `<td class="num">${b.inscriptions == null ? '—' : b.inscriptions}</td>` : ''}</tr>`).join('')}</table></div>`);
+      put('blocks', `${all('blocks', 'Latest blocks')}<div class="card"><table><tr><th>Height</th><th>Time</th>${txs ? '<th class="num">Transactions</th>' : ''}${ins ? '<th class="num">Inscriptions</th>' : ''}</tr>${s.blocks.slice(0, 8).map((b) => `<tr><td>${link('/_/block/' + chain + '/' + b.height, b.height)}</td><td>${when(b.time)}</td>${txs ? `<td class="num">${nm(b.txs)}</td>` : ''}${ins ? `<td class="num">${nm(b.inscriptions)}</td>` : ''}</tr>`).join('')}</table></div>`);
     }
     if ((s.tokens || []).length) put('tokens', `${all('tokens', 'New tokens')}<div class="card"><table><tr><th>Tick</th><th>Deployer</th><th class="num">Minted</th></tr>${s.tokens.slice(0, 8).map((t) => `<tr><td>${link('/_/token/' + chain + '/' + t.tick, t.shown || t.tick)}</td><td>${t.deployer ? link(`/_/address/${chain}/${t.deployer}`, short(t.deployer, 6)) : ''}</td><td class="num">${amount(t.minted, t.dec)} / ${amount(t.supply, t.dec)}</td></tr>`).join('')}</table></div>`);
     if ((s.name_rows || []).length) put('names', `${all('names', 'New names')}<div class="card"><table>${s.name_rows.slice(0, 8).map((n) => `<tr><td>${link(sitePath(n.name, '', chain), n.name)}</td><td class="num">#${Number(n.number).toLocaleString()}</td></tr>`).join('')}</table></div>`);
@@ -467,12 +469,12 @@ async function tx(chain, id) {
   const dec = v.decimals == null ? 8 : v.decimals, u = esc(v.unit || '');
   let h = `<h1>Transaction</h1><div class="sub mono">${esc(v.txid)}</div><div class="stats">
    <div class="stat"><div class="k">Block</div><div class="v">${v.height != null ? link('/_/block/' + chain + '/' + v.height, v.height) : 'waiting'}</div></div>
-   <div class="stat"><div class="k">Confirmations</div><div class="v">${v.confirmations || 0}</div></div>
+   <div class="stat"><div class="k">Confirmations</div><div class="v">${nm(v.confirmations || 0)}</div></div>
    <div class="stat"><div class="k">Fee</div><div class="v">${amount(v.fee, dec)} ${u}</div></div>
    <div class="stat"><div class="k">Time</div><div class="v" style="font-size:14px">${when(v.time)}</div></div></div>`;
   if (v.genesis) h += `<div class="notice">This transaction made an inscription: ${link('/_/inscription/' + (v.genesis.id || v.txid) + '?chain=' + chain, 'see it')}</div>`;
   h += `<h2>From</h2><div class="card"><table>${(v.inputs || []).map((i) => `<tr><td>${i.coinbase ? '<span class="pill">new coins</span>' : addrLink(chain, i.address)}${i.tag ? ' @' + esc(i.tag) : ''}</td><td class="num">${amount(i.value, dec)} ${u}</td></tr>`).join('') || '<tr><td>new coins (block reward)</td></tr>'}</table></div>`;
-  h += `<h2>To</h2><div class="card"><table>${(v.outputs || []).map((o) => `<tr><td>${o.op_return ? '<span class="pill">data</span> ' + esc(o.text || o.data || '') : addrLink(chain, o.address)}${o.tag ? ' @' + esc(o.tag) : ''}${(o.inscriptions || []).length ? ' <span class="pill">' + o.inscriptions.length + ' inscription(s)</span>' : ''}</td><td class="num">${amount(o.value, dec)} ${u}</td><td>${o.spent_by ? txLink(chain, o.spent_by) : '<span class="pill">unspent</span>'}</td></tr>`).join('')}</table></div>`;
+  h += `<h2>To</h2><div class="card"><table>${(v.outputs || []).map((o) => `<tr><td>${o.op_return ? '<span class="pill">data</span> ' + esc(o.text || o.data || '') : addrLink(chain, o.address)}${o.tag ? ' @' + esc(o.tag) : ''}${(o.inscriptions || []).length ? ' <span class="pill">' + nm(o.inscriptions.length) + ' inscription(s)</span>' : ''}</td><td class="num">${amount(o.value, dec)} ${u}</td><td>${o.spent_by ? txLink(chain, o.spent_by) : '<span class="pill">unspent</span>'}</td></tr>`).join('')}</table></div>`;
   $main.innerHTML = h;
 }
 
@@ -482,9 +484,9 @@ async function block(chain, id) {
   try { v = await x(chain, 'explorer.block', { id: String(id) }); } catch (e) { $main.innerHTML = `<h1>Block ${esc(id)}</h1>` + fail(e); return; }
   const dec = v.decimals == null ? 8 : v.decimals;
   let h = `<h1>Block ${Number(v.height).toLocaleString()}</h1><div class="sub mono">${esc(v.hash)}</div>
-  <div class="tabs">${v.prev ? `<a class="btn ghost" href="/_/block/${chain}/${v.height - 1}">← Previous</a>` : ''} ${v.next ? `<a class="btn ghost" href="/_/block/${chain}/${v.height + 1}">Next →</a>` : ''}</div>
-  <div class="stats"><div class="stat"><div class="k">Time</div><div class="v" style="font-size:14px">${when(v.time)}</div></div><div class="stat"><div class="k">Transactions</div><div class="v">${v.tx_count}</div></div><div class="stat"><div class="k">Inscriptions</div><div class="v">${v.inscriptions || 0}</div></div><div class="stat"><div class="k">Size</div><div class="v">${Number(v.size).toLocaleString()} B</div></div></div>
-  <h2>Transactions</h2><div class="card"><table><tr><th>Transaction</th><th class="num">In</th><th class="num">Out</th><th class="num">Value</th></tr>${(v.txs || []).map((t) => `<tr><td>${txLink(chain, t.txid)} ${t.coinbase ? '<span class="pill">reward</span>' : ''}${t.inscription ? ' <span class="pill">inscription</span>' : ''}</td><td class="num">${t.inputs}</td><td class="num">${t.outputs}</td><td class="num">${amount(t.out, dec)}</td></tr>`).join('')}</table></div>`;
+  <div class="tabs">${v.prev ? `<a class="btn ghost" href="/_/block/${esc(chain)}/${Number(v.height) - 1}">← Previous</a>` : ''} ${v.next ? `<a class="btn ghost" href="/_/block/${esc(chain)}/${Number(v.height) + 1}">Next →</a>` : ''}</div>
+  <div class="stats"><div class="stat"><div class="k">Time</div><div class="v" style="font-size:14px">${when(v.time)}</div></div><div class="stat"><div class="k">Transactions</div><div class="v">${nm(v.tx_count)}</div></div><div class="stat"><div class="k">Inscriptions</div><div class="v">${nm(v.inscriptions || 0)}</div></div><div class="stat"><div class="k">Size</div><div class="v">${Number(v.size).toLocaleString()} B</div></div></div>
+  <h2>Transactions</h2><div class="card"><table><tr><th>Transaction</th><th class="num">In</th><th class="num">Out</th><th class="num">Value</th></tr>${(v.txs || []).map((t) => `<tr><td>${txLink(chain, t.txid)} ${t.coinbase ? '<span class="pill">reward</span>' : ''}${t.inscription ? ' <span class="pill">inscription</span>' : ''}</td><td class="num">${nm(t.inputs)}</td><td class="num">${nm(t.outputs)}</td><td class="num">${amount(t.out, dec)}</td></tr>`).join('')}</table></div>`;
   $main.innerHTML = h;
 }
 
