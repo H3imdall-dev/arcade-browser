@@ -496,7 +496,20 @@
       window.dispatchEvent(ev);
     };
     var why = function (e) { return e && e.code === 4001 ? 'declined' : String((e && e.message) || e || 'failed'); };
+    // A site's own links ({arcadeBrowse: "name.ending/path"} or an inscription id): V1's Browser goes there, on the
+    // same chain. One asked for as the page loads (no click yet) takes this page's place, so Back isn't trapped.
+    var loaded = 0;
+    window.addEventListener('load', function () { loaded = Date.now(); });
+    var browse = function (at) {
+      if (at.length > 200) return;
+      var to = /^[0-9a-f]{64}i\d+$/i.test(at) ? '/content/' + at : null;
+      var here = /^\/site\/([a-z0-9]*)\//.exec(location.pathname);
+      if (!to && here && /^([a-z0-9-]+\.)+[a-z0-9-]+(\/[A-Za-z0-9._~\/-]*)?$/i.test(at)) to = '/site/' + (/^[^\/]+\.mesh(\/|$)/i.test(at) ? '' : here[1]) + '/' + at + (at.indexOf('/') < 0 ? '/' : '');
+      if (!to) return;
+      if (!loaded || Date.now() - loaded < 1000) location.replace(to); else location.href = to;
+    };
     var bridge = function (d) {
+      if (d && typeof d === 'object' && typeof d.arcadeBrowse === 'string') return browse(d.arcadeBrowse);
       if (!d || typeof d !== 'object' || typeof d.seq !== 'number') return;
       if (d.arcade === 'propose' && d.v === 1) {
         var p = d.kind === 'pay' ? call('send', { chain: d.chain, to: d.to, amount: d.amount, label: d.label, propose: true })
