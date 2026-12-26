@@ -14,7 +14,7 @@
 //! Off until the user turns it on: a computer asks once its wallet is saved and its @name claimed (the frame,
 //! "Help the network"); a phone in Settings, and relays only on Wi-Fi unless "I have unlimited data" is ticked.
 //!
-//! The router: while on, and while "Open the port on my router" is ticked (on by default), the port is forwarded on
+//! The router: while on, and while "Open the port on my router" is ticked (off until ticked), the port is forwarded on
 //! the home router by UPnP (crate::upnp) for an hour at a time, renewed every 20 minutes, removed when either is turned
 //! off. Once it is open, the arcade is asked to check again straight away.
 
@@ -92,7 +92,7 @@ struct Saved {
 
 impl Default for Saved {
     fn default() -> Saved {
-        Saved { on: false, unlimited: false, total: Counts::default(), today: Counts::default(), day: String::new(), relays: Vec::new(), used: 0, router: true }
+        Saved { on: false, unlimited: false, total: Counts::default(), today: Counts::default(), day: String::new(), relays: Vec::new(), used: 0, router: false }
     }
 }
 
@@ -314,22 +314,33 @@ impl Relay {
         f(&mut s.total);
     }
 
-    /// The listener and, while on, telling the arcade and asking it for relays.
+    /// Listens while the relay is on (a computer asks the system's firewall then, not at every start of a browser that
+    /// doesn't relay), and closes the port when it is turned off.
+    fn listen(self: Arc<Self>) {
+        let mut l: Option<TcpListener> = None;
+        loop {
+            if !self.active() {
+                if l.take().is_some() {
+                    self.port.store(0, Ordering::Relaxed);
+                }
+            } else if l.is_none() {
+                l = PORTS.clone().find_map(|p| TcpListener::bind(("0.0.0.0", p)).ok()).filter(|x| x.set_nonblocking(true).is_ok());
+                self.port.store(l.as_ref().and_then(|x| x.local_addr().ok()).map(|a| a.port()).unwrap_or(0), Ordering::Relaxed);
+            }
+            match l.as_ref().map(|x| x.accept()) {
+                Some(Ok((s, _))) if s.set_nonblocking(false).is_ok() => {
+                    let me = self.clone();
+                    let _ = std::thread::Builder::new().name("relay-pipe".into()).spawn(move || me.pipe(s));
+                }
+                _ => std::thread::sleep(Duration::from_millis(if l.is_some() { 200 } else { 1000 })),
+            }
+        }
+    }
+
+    /// While on, telling the arcade and asking it for relays.
     fn run(self: Arc<Self>) {
-        // The port is opened only once the relay is first turned on (a computer asks the system's firewall then,
-        // not at every start of a browser that doesn't relay); then kept until the browser closes.
         let me = self.clone();
-        let _ = std::thread::Builder::new().name("relay-listen".into()).spawn(move || {
-            while !me.active() {
-                std::thread::sleep(Duration::from_secs(2));
-            }
-            let Some(l) = PORTS.clone().find_map(|p| TcpListener::bind(("0.0.0.0", p)).ok()) else { return };
-            me.port.store(l.local_addr().map(|a| a.port()).unwrap_or(0), Ordering::Relaxed);
-            for s in l.incoming().flatten() {
-                let me = me.clone();
-                let _ = std::thread::Builder::new().name("relay-pipe".into()).spawn(move || me.pipe(s));
-            }
-        });
+        let _ = std::thread::Builder::new().name("relay-listen".into()).spawn(move || me.listen());
         let mut last_list: Option<Instant> = None;
         let mut saved_at = Instant::now();
         loop {
@@ -674,6 +685,33 @@ mod tests {
         assert!(r.active());
         r.set(Some(false), None, None);
         assert!(!r.active() && r.state()["status"] == "off");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_port_is_open_only_while_the_relay_is_on() {
+        let dir = std::env::temp_dir().join(format!("relay-port-{}", rand::random::<u32>()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let r = Arc::new(Relay {
+            file: dir.join("relay.json"), saved: Mutex::new(Saved::default()), seen: Mutex::new(HashSet::new()),
+            pipes: Mutex::new(HashMap::new()), pipes_now: AtomicUsize::new(0), port: AtomicU16::new(0), metered: AtomicBool::new(false),
+            reach: Mutex::new(None), last_offer: Mutex::new(None), no_checker: Mutex::new(false), identity: SigningKey::from_bytes(&[9; 32]),
+            mesh: Mesh::start(SigningKey::from_bytes(&[9; 32]), Vec::new(), false, None), router: Mutex::new(Router::default()), router_busy: Mutex::new(()),
+        });
+        let me = r.clone();
+        std::thread::spawn(move || me.listen());
+        let port = || r.port.load(Ordering::Relaxed);
+        let wait = |f: &dyn Fn() -> bool| (0..50).any(|_| f() || { std::thread::sleep(Duration::from_millis(100)); false });
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(port(), 0, "nothing listens before it is turned on");
+        assert!(!r.saved.lock().unwrap().router, "a router is asked for nothing until the box is ticked");
+        r.set(Some(true), None, Some(false));
+        assert!(wait(&|| port() != 0));
+        let p = port();
+        assert!(TcpStream::connect(("127.0.0.1", p)).is_ok());
+        r.set(Some(false), None, None);
+        assert!(wait(&|| port() == 0));
+        assert!(wait(&|| TcpStream::connect(("127.0.0.1", p)).is_err()), "closed when turned off");
         let _ = std::fs::remove_dir_all(dir);
     }
 

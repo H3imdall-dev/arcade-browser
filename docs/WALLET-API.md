@@ -344,7 +344,9 @@ Up to 20 PSBTs, all on one chain. If any one breaks a rule, nothing is signed.
 
 ## 8. Auto-approve (web2 only)
 
-Tips and likes can feel instant: the site asks once, and the user picks yes or no.
+Tips and likes can feel instant: the site asks once, and the user picks yes or no. It's off in the whole browser until the
+user ticks **Websites may ask to take small payments** (Connected sites); until then `requestAutoApprove` is refused and
+every payment is asked.
 
 ```js
 const s = await arcade.doge.getAutoApprove();       // {on: false, chain: "doge"}

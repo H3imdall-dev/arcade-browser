@@ -314,8 +314,8 @@ reaches further as more people use it.
   Allow), and you're asked whether the router port should be opened too (optional, below). Say no and it stays off.
   On a phone, turn it on in Settings; it relays on Wi-Fi only, unless you tick **I have unlimited mobile data**.
 - **What others see:** while it's on, your internet address and the relay's port are listed to other browsers, so
-  they can reach you. The browser only opens that port once you turn the relay on.
-- **Your router (UPnP):** with **Open the port on my router automatically** ticked, the browser asks your home router
+  they can reach you. The browser only opens that port while the relay is on, and closes it when you turn it off.
+- **Your router (UPnP):** with **Open the port on my router automatically** ticked (it isn't until you tick it or say yes), the browser asks your home router
   to forward its port (8471 to 8479, TCP) to this computer. It's forwarded for an hour at a time and renewed every 20
   minutes while relaying is on. It's removed as soon as you turn the relay or the box off. A router forgets it within
   the hour if the browser stops. The browser only talks to a router on your own network. The box tells you what

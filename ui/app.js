@@ -2159,7 +2159,7 @@ async function loadSaves() {
   try { SAVES = await invoke('saves_list'); } catch (e) { SAVES = []; }
   if (S.side === 'saves') renderSide();
 }
-const autoSwitch = () => `<label class="muted autosw"><input type="checkbox" id="s_autopay" ${S.settings.autopay_off ? '' : 'checked'}> Websites may ask to take small payments without asking me each time (off: every payment is asked, and every site's auto-approve stops)</label>`;
+const autoSwitch = () => `<label class="muted autosw"><input type="checkbox" id="s_autopay" ${S.settings.autopay_off === false ? 'checked' : ''}> Websites may ask to take small payments without asking me each time (off: every payment is asked, and every site's auto-approve stops)</label>`;
 const savesBox = () => `<label class="muted"><input type="checkbox" id="s_saves" ${S.settings.saves !== false ? 'checked' : ''}> Use local storage for games: let games, pets and sites on chain save here</label>
   <div class="muted">A pet, a high score or a setting is then there the next time. It stays on this ${window.PHONE ? 'phone' : 'computer'}, each site sees only its own, and private tabs save nothing.</div>`;
 const saveKind = (k) => /pet|tama|creature/i.test(k) ? 'Chain pet' : /(^|[._-])(hs|hi|best|top|score|highscore|snake)([._-]|$)|score/i.test(k) ? 'High score' : /mute|sound|sfx|vol|music|theme|lang|setting|option|pref|diff|[._-]ai$/i.test(k) ? 'Setting' : /lvl|level|save|progress|state|game/i.test(k) ? 'Game progress' : 'Saved data';
