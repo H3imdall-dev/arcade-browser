@@ -89,10 +89,12 @@ listen('phone-progress', ({ payload: p }) => {
   $('progress').style.transform = `scaleX(${p.p / 100})`;
 });
 listen('phone-keys', ({ payload: on }) => {
+  const was = keys;
   keys = on;
   document.body.classList.toggle('keys', on);
-  // (The phone's own button put the keyboard away: the address is done with.)
-  if (!on && typing) $('url').blur();
+  // (The phone's own button put the keyboard away: the address is done with. Not when it wasn't up: it is told "off" too
+  // while it is still coming, and all along with a real keyboard, and the address closed as soon as it was pressed.)
+  if (was && !on && typing) $('url').blur();
   layout();
 });
 
