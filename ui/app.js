@@ -503,6 +503,7 @@ async function go(url, t = cur()) {
   try {
     if (!t.label) {
       t.label = await invoke('tab_new', { url, private: t.priv });
+      makeLayer();
       // Another tab was picked meanwhile: show that one, or nothing while it is still being made (never this one).
       if (S.active !== t.id) await invoke('tab_show', showArgs(cur()));
     } else {
@@ -962,6 +963,8 @@ let POPL = null;
 // Each show and hide of the layer is numbered: one that arrives after a later one is dropped (they run apart).
 let popN = 0;
 const popGen = () => ++popN;
+/** The layer made ready ahead of a menu or suggestions (never left for a key press: making it holds the window still). */
+const makeLayer = () => { if (!window.PHONE) invoke('pop_make').catch(() => {}); };
 /** The layer hidden, whether or not the frame thinks a menu is open (a stray one never stays up). */
 const hideLayer = () => invoke('pop_hide', { gen: popGen() }).catch(() => {});
 function closePop() {
@@ -3453,6 +3456,8 @@ async function pollMesh() {
 // ---------------------------------------------------------------- start
 
 (async function start() {
+  // The layer menus and suggestions are drawn in, before anything is typed.
+  makeLayer();
   try { wearLook(await invoke('theme_state')); } catch (e) {}
   const [favs, hist, settings, session] = await Promise.all(['favourites', 'history', 'settings', 'session'].map((n) => invoke('store_get', { name: n }).catch(() => null)));
   S.favs = Array.isArray(favs) ? favs : [];

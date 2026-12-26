@@ -622,7 +622,9 @@ fn relayout(app: &AppHandle, win: &str) {
     // (A split shows while one of its tabs is the active one.)
     let pair = pair.filter(|(a, b, _)| active.as_ref().is_some_and(|t| t == a || t == b));
     let panes = pair.as_ref().map(|(_, _, r)| panes(size.width, size.height, &l, *r));
-    for label in s.tabs.lock().unwrap().iter() {
+    // (A copy: nothing is held while web views are placed.)
+    let tabs = s.tabs.lock().unwrap().clone();
+    for label in &tabs {
         let Some(wv) = app.get_webview(label) else { continue };
         if wv.window().label() != win {
             continue;
@@ -1226,6 +1228,49 @@ async fn sheet_show(app: AppHandle, webview: Webview, x: f64, y: f64, w: f64, h:
     layer_show(&app, &webview, true, (x, y, w, h), false, gen)
 }
 
+/// The layer (menus', or the sheets'), made if it isn't there or a tab made since sits above it, and whether it was made
+/// now. Called with POP_ONE held.
+#[cfg(not(feature = "phone"))]
+fn layer_ready(app: &AppHandle, webview: &Webview, sheet: bool, (x, y, w, h): (f64, f64, f64, f64), focus: bool) -> Result<(Webview, bool), String> {
+    let s = st(app);
+    let win = webview.window().label().to_string();
+    let (stale, current) = s.win(&win, |x| {
+        let (l, st, _) = x.layer(sheet);
+        (std::mem::take(st), l.clone())
+    });
+    let current = current.and_then(|l| app.get_webview(&l));
+    if let (Some(wv), false) = (&current, stale) {
+        return Ok((wv.clone(), false));
+    }
+    if let Some(old) = current {
+        let _ = old.close();
+    }
+    let (kind, page) = if sheet { ("sheet", "sheet.html") } else { ("pop", "pop.html") };
+    let label = format!("{kind}-{}", s.next_tab.fetch_add(1, Ordering::Relaxed));
+    // (It answers its own window's frame only: ?c=<frame>.)
+    let b = web_data(WebviewBuilder::new(&label, WebviewUrl::App(format!("{page}?c={}", webview.label()).into()))).focused(focus);
+    // (The sheets' layer is see-through around their rounded corners: only the sheets show over the page.)
+    let b = if sheet { b.transparent(true).background_color(tauri::window::Color(0, 0, 0, 0)) } else { b };
+    let wv = webview.window().add_child(b, LogicalPosition::new(x, y), LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+    open_schemes(&wv);
+    s.win(&win, |x| *x.layer(sheet).0 = Some(label));
+    Ok((wv, true))
+}
+
+/// The menu layer made ahead, hidden: with the window, and after a tab opened. Making a web view holds the window still for
+/// a moment, so it isn't left for the first letter typed in the address bar.
+#[cfg(not(feature = "phone"))]
+#[tauri::command]
+async fn pop_make(app: AppHandle, webview: Webview) -> Result<(), String> {
+    chrome_only(&webview)?;
+    let _one = POP_ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let (wv, made) = layer_ready(&app, &webview, false, (0.0, 0.0, 1.0, 1.0), false)?;
+    if made {
+        let _ = wv.hide();
+    }
+    Ok(())
+}
+
 #[cfg(not(feature = "phone"))]
 fn layer_show(app: &AppHandle, webview: &Webview, sheet: bool, (x, y, w, h): (f64, f64, f64, f64), typing: bool, gen: Option<u64>) -> Result<Option<String>, String> {
     chrome_only(webview)?;
@@ -1239,31 +1284,7 @@ fn layer_show(app: &AppHandle, webview: &Webview, sheet: bool, (x, y, w, h): (f6
     if gen.is_some_and(|g| !s.win(&win, |x| newest_in(x.layer(sheet).2, g))) {
         return Ok(None);
     }
-    let mut made = false;
-    let (stale, current) = s.win(&win, |x| {
-        let (l, st, _) = x.layer(sheet);
-        (std::mem::take(st), l.clone())
-    });
-    let current = current.and_then(|l| app.get_webview(&l));
-    let wv = match current {
-        Some(wv) if !stale => wv,
-        old => {
-            if let Some(old) = old {
-                let _ = old.close();
-            }
-            let (kind, page) = if sheet { ("sheet", "sheet.html") } else { ("pop", "pop.html") };
-            let label = format!("{kind}-{}", s.next_tab.fetch_add(1, Ordering::Relaxed));
-            // (It answers its own window's frame only: ?c=<frame>.)
-            let b = web_data(WebviewBuilder::new(&label, WebviewUrl::App(format!("{page}?c={}", webview.label()).into()))).focused(!typing);
-            // (The sheets' layer is see-through around their rounded corners: only the sheets show over the page.)
-            let b = if sheet { b.transparent(true).background_color(tauri::window::Color(0, 0, 0, 0)) } else { b };
-            made = true;
-            let wv = webview.window().add_child(b, LogicalPosition::new(x, y), LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
-            open_schemes(&wv);
-            s.win(&win, |x| *x.layer(sheet).0 = Some(label));
-            wv
-        }
-    };
+    let (wv, made) = layer_ready(app, webview, sheet, (x, y, w, h), !typing)?;
     // Shown first, then placed and sized: a hidden layer kept the size it last had (the address bar's suggestions'),
     // so a menu after them showed in a box too big, or too small, for it.
     let _ = wv.show();
@@ -1286,7 +1307,9 @@ fn layer_show(app: &AppHandle, webview: &Webview, sheet: bool, (x, y, w, h): (f6
 #[cfg(not(feature = "phone"))]
 static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The menu layers' shows and hides, one at a time (pop_show, pop_hide).
+/// The menu layers' shows and hides, one at a time (pop_show, pop_hide). Never waited for on the window's own thread: a
+/// show that makes the layer holds it while that thread makes the web view, and both would wait for good. So every
+/// command that takes it is `async` (Tauri runs the others on the window's thread).
 #[cfg(not(feature = "phone"))]
 static POP_ONE: Mutex<()> = Mutex::new(());
 
@@ -1300,13 +1323,13 @@ fn newest_in(at: &mut u64, g: u64) -> bool {
 
 #[cfg(not(feature = "phone"))]
 #[tauri::command]
-fn pop_hide(app: AppHandle, webview: Webview, gen: Option<u64>) -> Result<(), String> {
+async fn pop_hide(app: AppHandle, webview: Webview, gen: Option<u64>) -> Result<(), String> {
     layer_hide(&app, &webview, false, gen)
 }
 
 #[cfg(not(feature = "phone"))]
 #[tauri::command]
-fn sheet_hide(app: AppHandle, webview: Webview, gen: Option<u64>) -> Result<(), String> {
+async fn sheet_hide(app: AppHandle, webview: Webview, gen: Option<u64>) -> Result<(), String> {
     layer_hide(&app, &webview, true, gen)
 }
 
@@ -1331,7 +1354,8 @@ fn layer_hide(app: &AppHandle, webview: &Webview, sheet: bool, gen: Option<u64>)
 
 #[cfg(not(feature = "phone"))]
 #[tauri::command]
-fn tab_close(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
+// (Not on the window's own thread: a web view may be being made on it.)
+async fn tab_close(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
     chrome_only(&webview)?;
     let win = webview.window().label().to_string();
     forget_tab(&app, &tab);
@@ -3190,7 +3214,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             tab_new, tab_show, tab_ratio, tab_mute, win_full, frame_over, tab_close, tab_go, tab_do, tab_zoom, tab_find, devtools_dock, fav_icon, layout, save_as, theme_state, theme_set, store_get, store_put, mesh_status,
-            mesh_set_peers, mesh_set_dev, relay_state, relay_set, node_wallet_get, node_wallet_set, arcade_id_state, arcade_id_start, arcade_id_poll, arcade_id_cancel, arcade_id_prove, arcade_id_forget, update_state, update_check, update_now, background_set, default_browser, links_take, mesh_set_local, mesh_x, pop_show, pop_hide, sheet_show, sheet_hide, open_file, open_test_page, win_drag, win_detach, win_adopted, sessions_left, cache_state, cache_set, cache_clear, wallet_tag_check, wallet_first_arcade, wallet_claim_tag, wallet_state, wallet_new_words, wallet_import, wallet_unlock, wallet_lock, wallet_lock_after, wallet_forget,
+            mesh_set_peers, mesh_set_dev, relay_state, relay_set, node_wallet_get, node_wallet_set, arcade_id_state, arcade_id_start, arcade_id_poll, arcade_id_cancel, arcade_id_prove, arcade_id_forget, update_state, update_check, update_now, background_set, default_browser, links_take, mesh_set_local, mesh_x, pop_show, pop_make, pop_hide, sheet_show, sheet_hide, open_file, open_test_page, win_drag, win_detach, win_adopted, sessions_left, cache_state, cache_set, cache_clear, wallet_tag_check, wallet_first_arcade, wallet_claim_tag, wallet_state, wallet_new_words, wallet_import, wallet_unlock, wallet_lock, wallet_lock_after, wallet_forget,
             saves_list, saves_forget, wallet_addresses, wallet_balance, wallet_balances, wallet_add, wallet_drop, people_state, people_suggested, people_search, people_follow, msg, profile_state, glance_get, glance_keep, glance_balance, glance_profile, wallet_pending, wallet_pending_words, wallet_pending_save, t20_review, t20_go, t20_list, profile_publish, profile_addresses, profile_hide, profile_picture, wallet_send, wallet_split_coins, wallet_split, wallet_kinds, wallet_set_kind, wallet_resolve, wallet_give, wallet_give_send, hold_texts, hold_dunes, wallet_set_tag, approve, grants_list, grants_revoke, autopay_list, autopay_off, pw_list, pw_forget, pw_never, pw_state, nft_still
         ])
         .run(tauri::generate_context!())
