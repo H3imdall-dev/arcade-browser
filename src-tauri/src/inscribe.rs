@@ -42,6 +42,8 @@ pub(crate) const SMALL: u64 = 1_000_000;
 /// No piece in a block for this long: they are offered again.
 const STALL: u64 = 600;
 const LOOK: u64 = 45;
+/// Seconds before a piece the arcade refused for want of its parent is sent again.
+const ORPHAN_AGAIN: u64 = 10;
 /// Looked at again this long after the last piece was in a block, before the signed pieces are let go.
 const SETTLE: u64 = 1800;
 
@@ -890,7 +892,17 @@ impl Jobs {
                     j.why = e.clone();
                     j.state = if n == 0 { "failed" } else { "refused" }.into();
                 }
-                Sent::Orphan(e) | Sent::No(e) | Sent::Unsure(e) => {
+                // The arcade hasn't the piece before (an arcade that doesn't keep passed-on reveals, or one that
+                // missed it): the pieces before went again just now, and the one before will be in a block within
+                // about a block's time, so it is tried again soon, and the blocks are looked at on the next round,
+                // not after a back-off of up to STALL.
+                Sent::Orphan(e) => {
+                    j.offered = n;
+                    j.why = e.clone();
+                    j.retry_at = now + ORPHAN_AGAIN;
+                    j.looked_at = now.saturating_sub(LOOK);
+                }
+                Sent::No(e) | Sent::Unsure(e) => {
                     if !matches!(s, Sent::Unsure(_)) {
                         j.offered = n;
                     }

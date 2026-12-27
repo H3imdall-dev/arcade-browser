@@ -197,6 +197,27 @@ fn dropped_pieces_are_offered_again() {
     assert_eq!(net.waiting(), ROW);
 }
 
+/// The arcade hasn't the piece before ("spends a coin this arcade doesn't know"): tried again within seconds each time,
+/// never backed off for minutes, and on it goes once the arcade takes it.
+#[test]
+fn a_missing_parent_is_tried_again_soon() {
+    let b = bench("orphan", "doge");
+    b.go(&[want("a.png", 60_000)]);
+    let net = Fake::new(b.c);
+    let said = || Sent::Orphan("input ab:0 spends a coin this arcade doesn't know (spent, or never existed)".into());
+    let mut now = 2_000;
+    for _ in 0..6 {
+        net.say(said());
+        let j = b.turn(&net, now);
+        assert!(j.offered == 0 && j.state == "sending" && j.retry_at == now + ORPHAN_AGAIN, "{j:?}");
+        // (Not before then.)
+        assert_eq!(b.turn(&net, now + 1).offered, 0);
+        now += ORPHAN_AGAIN;
+    }
+    let j = b.turn(&net, now);
+    assert_eq!((j.offered, net.waiting(), j.why.as_str()), (ROW, ROW, ""));
+}
+
 /// No clear answer counts as sent; a clear refusal doesn't; one for good waits for the user.
 #[test]
 fn refusals() {
