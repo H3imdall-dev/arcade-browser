@@ -6,10 +6,10 @@ const INSCRIBE = (() => {
   const $ = (id) => document.getElementById(id);
   // The views at the top, and the Inscribe view's own pages, as Arcade has them.
   const VIEWS = [['', 'Start here'], ['files', 'Inscribe'], ['jobs', 'Jobs'], ['mine', 'My inscriptions'], ['feed', 'Feed']];
-  const MODES = [['files', 'Files'], ['names', 'Names'], ['tokens', 'Tokens'], ['collection', 'Collection'], ['website', 'Website or app'], ['library', 'Library'], ['posts', 'Post']];
+  const MODES = [['files', 'Files'], ['names', 'DNS names'], ['tokens', 'Tokens'], ['collection', 'Collection'], ['website', 'Website or app'], ['library', 'Library'], ['posts', 'Post']];
   const KINDS = [
     ['files', '🖼️', 'A picture or file', 'One inscription per file. Checked against the chain first: a file already there can be used, not paid for again.'],
-    ['names', '@', 'A name', 'Claim names such as yourname.doge, several at once if you like. The first claim wins.'],
+    ['names', '🌐', 'A DNS name', 'Claim names written like a website’s, such as yourname.doge, several at once if you like. The first claim wins. (Not an @handle.)'],
     ['tokens', '◎', 'A token', 'Mint one that is open, from a list you can search, deploy your own, or make a transfer.'],
     ['website', '⌂', 'A website or app', 'A name and your site’s folder. Files already on chain and shared libraries are reused.'],
     ['collection', '▦', 'A collection', 'Many items from a few parts: one sheet of pictures, and each item is drawn from it.'],
@@ -381,7 +381,7 @@ const INSCRIBE = (() => {
   }
 
   function names(w) {
-    body.innerHTML = `${w}<div class="ibox card"><div class="cap1">Names on ${esc(C().name)}</div><p class="dim">Type the name you want: anything.ending, one dot, one name a line. The first claim wins, so each is checked as you type and again just before it is sent. Click an ending to use it.</p>
+    body.innerHTML = `${w}<div class="ibox card"><div class="cap1">DNS names on ${esc(C().name)}</div><p class="dim">These are written like a website’s name and live on this chain; they aren’t @handles. Type the name you want: anything.ending, one dot, one name a line. The first claim wins, so each is checked as you type and again just before it is sent. Click an ending to use it.</p>
       <textarea class="in" id="i_names" spellcheck="false" placeholder="yourname.${esc(ends()[0])}"></textarea><div class="chips">${ends().map((e) => `<button data-end="${esc(e)}">.${esc(e)}</button>`).join('')}</div><div id="i_state"></div>${toField()}${foot('Inscribe')}</div>`;
     const box = $('i_names');
     let items = [], t = null;
