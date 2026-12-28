@@ -375,3 +375,12 @@ body.full #frame{display:none}body.full.reveal #frame{display:block}
 #sheets .sheet td,#sheets .sheet th,.sheetlayer .sheet td,.sheetlayer .sheet th{white-space:normal;overflow-wrap:anywhere}
 #sheets .sheet .mono,.sheetlayer .sheet .mono{white-space:normal;word-break:break-all}
 #sheets .sheet .row,.sheetlayer .sheet .row{flex-wrap:wrap}
+
+/* The sheets' layer: each sheet as tall as the layer lets it be, its title, warning, total and buttons always in view,
+   and only the details between them scrolling. Before, a long list (twenty PSBTs) ran on past the warning and the
+   buttons, out of the sheet. */
+.sheetlayer{display:flex;flex-direction:column;gap:10px}
+.sheetlayer .sheet{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;max-height:100%;margin:0;overflow:hidden}
+.sheetlayer .sheet>*{flex:none}
+.sheetlayer .sheet>.what{flex:0 1 auto;min-height:72px;max-height:none;overflow-y:auto;overflow-x:hidden}
+.sheetlayer .sfoot{position:static;margin:0;padding:0;background:none;border-radius:0}
