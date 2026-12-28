@@ -146,7 +146,7 @@ impl Grants {
         Grants { file, map: Mutex::new(map) }
     }
     fn save(&self, m: &HashMap<String, Vec<String>>) {
-        let _ = std::fs::write(&self.file, serde_json::to_vec_pretty(m).unwrap_or_default());
+        let _ = vault::write_private(&self.file, &serde_json::to_vec_pretty(m).unwrap_or_default());
     }
     pub fn has(&self, origin: &str, chain: &str) -> bool {
         self.map.lock().unwrap().get(origin).is_some_and(|c| c.iter().any(|x| x == chain))
@@ -197,7 +197,7 @@ impl AutoPay {
         AutoPay { file, map: Mutex::new(map) }
     }
     fn save(&self, m: &HashMap<String, HashMap<String, Allow>>) {
-        let _ = std::fs::write(&self.file, serde_json::to_vec_pretty(m).unwrap_or_default());
+        let _ = vault::write_private(&self.file, &serde_json::to_vec_pretty(m).unwrap_or_default());
     }
     pub fn set(&self, origin: &str, chain: &str, each: u64, day: u64) {
         let mut m = self.map.lock().unwrap();
@@ -510,9 +510,7 @@ pub(crate) fn read_store(dir: &std::path::Path, name: &str) -> Value {
 }
 
 pub(crate) fn write_store(dir: &std::path::Path, name: &str, v: &Value) -> Result<(), String> {
-    let tmp = dir.join(format!("{name}.json.tmp"));
-    std::fs::write(&tmp, serde_json::to_vec(v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, dir.join(format!("{name}.json"))).map_err(|e| e.to_string())
+    vault::write_private(&dir.join(format!("{name}.json")), &serde_json::to_vec(v).map_err(|e| e.to_string())?)
 }
 
 // ---------------------------------------------------------------- the look (theme.rs)
@@ -2990,7 +2988,7 @@ fn identity(dir: &std::path::Path) -> ed25519_dalek::SigningKey {
         }
     }
     let k = ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng);
-    let _ = std::fs::write(&f, k.to_bytes());
+    let _ = vault::write_private(&f, &k.to_bytes());
     k
 }
 
@@ -3212,13 +3210,16 @@ pub fn run() {
         })
         .setup(|app| {
             let dir = match test_dir() { Some(d) => d.join("data"), None => app.path().app_data_dir()? };
-            std::fs::create_dir_all(&dir)?;
+            vault::private_dir(&dir)?;
             // (Linux, macOS: the browser's folder is the user's alone; the wallet, the mesh key, logins and history are
-            // in it. Security review AB-09.)
+            // in it. Security review AB-09. A link or another user's folder is refused, and a chmod that fails stops
+            // the start, with the reason, instead of going unnoticed.)
             #[cfg(all(unix, not(target_os = "android")))]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+            if let Err(why) = vault::check_home(&dir) {
+                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                eprintln!("Arcade Browser: {why}");
+                app.dialog().message(why).title("Arcade Browser can't start").kind(MessageDialogKind::Error).blocking_show();
+                std::process::exit(1);
             }
             // (Only when a developer turned it on in Settings: off by default, read at start.)
             if read_store(&dir, "settings")["freeze_log"] == json!(true) {

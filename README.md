@@ -116,7 +116,8 @@ them. (The words below are BIP39's public test words. Never use them for a real 
 
 To be sure you wrote them down, the browser asks for four of them, then a password for this device. The words are
 kept **encrypted** with that password (Argon2id, then XChaCha20-Poly1305). On Windows they're also sealed to your
-Windows account, so a copied file is useless anywhere else.
+Windows account, so a copied file is useless anywhere else. On Linux and macOS the wallet file and the browser's
+folder are yours alone (0600 and 0700): other users of the computer can't read them.
 
 ![Typing four words back](docs/images/03-type-back.png)
 

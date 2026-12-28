@@ -100,6 +100,7 @@ dependencies = [
  "ed25519-dalek",
  "flate2",
  "hex",
+ "libc",
  "ml-dsa",
  "rand",
  "secp256k1",

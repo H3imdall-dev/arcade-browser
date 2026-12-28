@@ -162,7 +162,7 @@ impl Relay {
     fn save(&self) {
         let s = self.saved.lock().unwrap().clone();
         if let Ok(b) = serde_json::to_vec_pretty(&s) {
-            let _ = std::fs::write(&self.file, b);
+            let _ = crate::vault::write_private(&self.file, &b);
         }
     }
 

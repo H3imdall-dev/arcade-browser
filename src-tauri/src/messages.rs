@@ -277,7 +277,7 @@ fn with<T>(s: &AppState, f: impl FnOnce(&mut Mail, &MsgKeys) -> Result<T, String
     let r = f(m, &keys);
     if !m.files.is_empty() {
         let dir = s.dir.join(DIR);
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        vault::private_dir(&dir)?;
         for (id, f) in std::mem::take(&mut m.files) {
             use base64::Engine;
             vault::put_box(&dir, &file_name(&bx, &id), &bx, &json!({"name": f.name, "type": f.mime, "data": base64::engine::general_purpose::STANDARD.encode(&f.bytes)}))?;

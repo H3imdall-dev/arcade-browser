@@ -338,7 +338,7 @@ impl Book {
 
     fn save(&self) {
         if let (Some(f), Ok(b)) = (&self.file, serde_json::to_vec(&self.known)) {
-            let _ = std::fs::write(f, b);
+            let _ = crate::vault::write_private(f, &b);
         }
     }
 }

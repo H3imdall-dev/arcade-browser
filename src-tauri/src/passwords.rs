@@ -81,7 +81,7 @@ pub fn index(dir: &Path) -> Value {
 }
 
 fn put_index(dir: &Path, v: &Value) -> Result<(), String> {
-    std::fs::write(dir.join(INDEX), serde_json::to_vec_pretty(v).unwrap_or_default()).map_err(|e| e.to_string())
+    crate::vault::write_private(&dir.join(INDEX), &serde_json::to_vec_pretty(v).unwrap_or_default())
 }
 
 pub fn has(dir: &Path, origin: &str) -> bool {

@@ -47,6 +47,10 @@ sha2 = "0.10"
 urlencoding = "2"
 ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
 
+# Linux and macOS: geteuid, to check the browser's folder is this user's (vault::check_home).
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+libc = "0.2"
+
 # Linux: WebKitGTK's own calls (lib.rs open_schemes), the copy Tauri already uses.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3"

@@ -681,7 +681,7 @@ pub struct Jobs {
 impl Jobs {
     pub fn load(dir: &Path) -> Jobs {
         let dir = dir.join("jobs");
-        let _ = std::fs::create_dir_all(&dir);
+        let _ = vault::private_dir(&dir);
         let mut all: Vec<Job> = std::fs::read_dir(&dir)
             .into_iter()
             .flatten()

@@ -162,14 +162,12 @@ pub fn put(dir: &Path, key: &str, said: &Value) -> Result<(), String> {
     if items.len() > KEYS || size(&items) > TOTAL {
         return Err("that is more than a site may keep".into());
     }
-    std::fs::create_dir_all(dir.join("saves")).map_err(|e| e.to_string())?;
+    crate::vault::private_dir(&dir.join("saves"))?;
     if was.is_null() && std::fs::read_dir(dir.join("saves")).map_or(0, |d| d.count()) >= SITES {
         return Err("too many sites have saves here: delete some".into());
     }
     let title: String = said["title"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(120).collect();
-    let tmp = f.with_extension("tmp");
-    std::fs::write(&tmp, json!({"site": site, "title": title, "at": crate::wallet::now(), "items": items}).to_string()).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &f).map_err(|e| e.to_string())
+    crate::vault::write_private(&f, json!({"site": site, "title": title, "at": crate::wallet::now(), "items": items}).to_string().as_bytes())
 }
 
 fn size(items: &Map<String, Value>) -> usize {
@@ -203,7 +201,7 @@ pub fn forget(dir: &Path, site: Option<&str>, key: Option<&str>) -> Result<(), S
     if let (Some(k), Some(items)) = (key, v["items"].as_object_mut()) {
         items.remove(k);
         if !items.is_empty() {
-            return std::fs::write(&f, v.to_string()).map_err(|e| e.to_string());
+            return crate::vault::write_private(&f, v.to_string().as_bytes());
         }
     }
     gone(std::fs::remove_file(&f))
