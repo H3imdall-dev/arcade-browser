@@ -2339,7 +2339,8 @@ function sheetHtml(a) {
     const list = d.psbts || [];
     title = `<span class="site">${esc(a.site)}</span> asks you to sign ${list.length > 1 ? list.length + ' transactions' : 'a transaction'} on ${esc(d.name)}`;
     what = list.map((r, n) => psbtHtml(d, r, n, list.length > 1)).join('<hr>');
-    warn = `${d.test ? '' : `This is real ${esc(d.unit)}. `}The site gets what you sign and can send it whenever it likes. Nothing is sent from here.`;
+    // (Up to 500 on one yes, psbtsign.rs MOST_PSBTS: above 20 the sheet asks if they're sure, beside the buttons.)
+    warn = `${list.length > 20 ? `<b>You are signing ${list.length} transactions at once. Are you sure?</b> ` : ''}${d.test ? '' : `This is real ${esc(d.unit)}. `}The site gets what you sign and can send it whenever it likes. Nothing is sent from here.`;
     ok = list.length > 1 ? `Sign all ${list.length}` : 'Sign';
   } else if (a.kind === 'split') {
     title = `<span class="site">${esc(a.site)}</span> wants to split one of your coins`;

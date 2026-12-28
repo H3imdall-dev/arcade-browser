@@ -29,8 +29,9 @@ const IN_FINAL_SCRIPTSIG: u8 = 0x07;
 const IN_DROPPED_ON_FINAL: [u8; 5] = [IN_PARTIAL_SIG, IN_SIGHASH, IN_REDEEM_SCRIPT, 0x05, 0x06];
 /// Most OP_DROPs a reveal lock may have (one per envelope push).
 const REVEAL_MOST_DROPS: usize = 200;
-/// Most PSBTs signed on one yes, and most inputs in one.
-pub const MOST_PSBTS: usize = 20;
+/// Most PSBTs signed on one yes, and most inputs in one. (500: a game's drop of 10,000 items is 20 yeses. Above
+/// 20 the sheet asks "are you sure?" in bold, ui/app.js psbt sheet.)
+pub const MOST_PSBTS: usize = 500;
 const MOST_INPUTS: usize = 500;
 
 #[derive(Debug, Clone)]

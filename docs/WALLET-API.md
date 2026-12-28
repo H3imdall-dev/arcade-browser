@@ -338,7 +338,7 @@ const r = await arcade.doge.signPsbts({ psbts: [
 // r.signedPsbts: [{signedPsbtHex, signedPsbtBase64}, …], in the same order
 ```
 
-Up to 20 PSBTs, all on one chain. If any one breaks a rule, nothing is signed.
+Up to 500 PSBTs, all on one chain (above 20 the sheet asks the user if they are sure). If any one breaks a rule, nothing is signed.
 
 ---
 
