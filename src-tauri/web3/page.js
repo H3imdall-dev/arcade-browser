@@ -474,7 +474,7 @@ async function tx(chain, id) {
    <div class="stat"><div class="k">Time</div><div class="v" style="font-size:14px">${when(v.time)}</div></div></div>`;
   if (v.genesis) h += `<div class="notice">This transaction made an inscription: ${link('/_/inscription/' + (v.genesis.id || v.txid) + '?chain=' + chain, 'see it')}</div>`;
   h += `<h2>From</h2><div class="card"><table>${(v.inputs || []).map((i) => `<tr><td>${i.coinbase ? '<span class="pill">new coins</span>' : addrLink(chain, i.address)}${i.tag ? ' @' + esc(i.tag) : ''}</td><td class="num">${amount(i.value, dec)} ${u}</td></tr>`).join('') || '<tr><td>new coins (block reward)</td></tr>'}</table></div>`;
-  h += `<h2>To</h2><div class="card"><table>${(v.outputs || []).map((o) => `<tr><td>${o.op_return ? '<span class="pill">data</span> ' + esc(o.text || o.data || '') : addrLink(chain, o.address)}${o.tag ? ' @' + esc(o.tag) : ''}${(o.inscriptions || []).length ? ' <span class="pill">' + nm(o.inscriptions.length) + ' inscription(s)</span>' : ''}</td><td class="num">${amount(o.value, dec)} ${u}</td><td>${o.spent_by ? txLink(chain, o.spent_by) : '<span class="pill">unspent</span>'}</td></tr>`).join('')}</table></div>`;
+  h += `<h2>To</h2><div class="card"><table>${(v.outputs || []).map((o) => `<tr><td>${o.op_return ? '<span class="pill">data</span> ' + esc(o.text || o.data || '') : addrLink(chain, o.address)}${o.tag ? ' @' + esc(o.tag) : ''}${(o.inscriptions || []).length ? ' <span class="pill">' + nm(o.inscriptions.length) + ' inscription(s)</span>' : ''}</td><td class="num">${amount(o.value, dec)} ${u}</td><td>${o.spent_by ? txLink(chain, o.spent_by.txid || o.spent_by) : '<span class="pill">unspent</span>'}</td></tr>`).join('')}</table></div>`;
   $main.innerHTML = h;
 }
 
