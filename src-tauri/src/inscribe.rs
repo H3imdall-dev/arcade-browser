@@ -32,9 +32,10 @@ const MOST: usize = 400_000;
 const TAP_MOST: usize = 250_000;
 const ASK_BLOB: usize = 256 << 10;
 const ASK_HEX: usize = 48 * 1024;
-/// A job: at most this many files or texts, and transactions.
-const ITEMS: usize = 500;
-const TXS: usize = 4_000;
+/// A job: at most this many files or texts, and transactions. (10,000 small files are about 20,000 transactions: a
+/// commit and a reveal each. They go out 24 at a time, as blocks take the earlier ones.)
+const ITEMS: usize = 10_000;
+const TXS: usize = 40_000;
 /// The inscription's own coin on the Doginals chains (swaps.rs POSTAGE).
 pub(crate) const POSTAGE: u64 = 100_000;
 /// With one arcade's word only, coins this small (what inscriptions and tokens sit on: ordsafe.rs) are never spent.

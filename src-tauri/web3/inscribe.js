@@ -319,18 +319,25 @@ const INSCRIBE = (() => {
     return { ok: false, range, why: `The numbered files go out in order, ${range}, with none skipped: ${parts.join('; ')}. Add or remove files so every number is there once.` };
   }
 
+  // A job takes up to MOST_FILES files (inscribe.rs ITEMS). Past BIG, the page doesn't ask the mesh whether each one is on
+  // the chain already (that would be one question per file), and lists only the first SHOWN of them.
+  const MOST_FILES = 10000, BIG = 200, SHOWN = 100;
   async function add(list) {
     const picked = [...list]; // (a copy: the picker empties its own list)
+    const big = files.length + picked.length > BIG;
     // (A batch whose names all have a number comes in in number order: 1, 2, 10.)
     if (picked.length > 1 && picked.every((f) => anyNum(f.name) !== null)) picked.sort((a, b) => anyNum(a.name) - anyNum(b.name));
+    let n = 0;
     for (const f of picked) {
-      if (files.length >= 100) { say('i_msg', 'At most 100 files at a time.', 'bad'); break; }
+      if (files.length >= MOST_FILES) { say('i_msg', `At most ${MOST_FILES.toLocaleString()} files at a time.`, 'bad'); break; }
+      if (big && ++n % 250 === 0) say('i_msg', `Reading the files: ${n.toLocaleString()} of ${picked.length.toLocaleString()}…`);
       if (f.size > 5000000) { say('i_msg', `${f.name} is ${size(f.size)}: too big to inscribe.`, 'bad'); continue; }
       const bytes = new Uint8Array(await f.arrayBuffer());
       const it = { name: f.name, type: typeOf(f), kind: 'file', bytes, pic: /^image\//.test(f.type) ? URL.createObjectURL(f) : null };
       files.push(it);
-      if (bytes.length) look(it);
+      if (bytes.length && !big) look(it);
     }
+    if (big) say('i_msg', `${files.length.toLocaleString()} files. With this many, they aren't checked against the chain one by one first.`);
     drawFiles();
   }
   /** Whether exactly these bytes are on the chain already. */
@@ -348,9 +355,10 @@ const INSCRIBE = (() => {
     files = ordered();
     const g = numberGaps(), free = files.filter((f) => five(f.name) === null);
     const mv = (f, i) => five(f.name) !== null || free.length < 2 ? '' : `<button class="btn ghost" data-up="${i}" title="Move up"${free[0] === f ? ' disabled' : ''}>↑</button><button class="btn ghost" data-down="${i}" title="Move down"${free[free.length - 1] === f ? ' disabled' : ''}>↓</button>`;
-    box.innerHTML = (g ? `<div class="${g.ok ? 'dim' : 'bad'}" style="margin:8px 0">${esc(g.ok ? `Numbered files go out in number order, ${g.range}; the rest after them, in the order shown (↑ ↓ to move them).` : g.why)}</div>` : '') + files.map((f, i) => `<div class="ifile"><div class="pic">${f.pic ? `<img src="${f.pic}" alt="">` : esc((f.name.split('.').pop() || '?').slice(0, 5))}</div><div class="g"><b>${esc(f.name)}</b><br><span class="dim">${size(f.bytes.length)} · ${esc(f.type)}${five(f.name) !== null ? ` · number ${pad5(five(f.name))}` : ''}</span>
+    box.innerHTML = (g ? `<div class="${g.ok ? 'dim' : 'bad'}" style="margin:8px 0">${esc(g.ok ? `Numbered files go out in number order, ${g.range}; the rest after them, in the order shown (↑ ↓ to move them).` : g.why)}</div>` : '') + files.slice(0, SHOWN).map((f, i) => `<div class="ifile"><div class="pic">${f.pic ? `<img src="${f.pic}" alt="">` : esc((f.name.split('.').pop() || '?').slice(0, 5))}</div><div class="g"><b>${esc(f.name)}</b><br><span class="dim">${size(f.bytes.length)} · ${esc(f.type)}${five(f.name) !== null ? ` · number ${pad5(five(f.name))}` : ''}</span>
       ${!fits(f) ? `<br><span class="bad">${f.bytes.length ? `Too big for ${esc(C().name)}: at most ${size(C().most)}` : 'Empty'}. It is left out.</span>` : ''}
-      ${f.there && f.there.chain === chain && f.there.id ? `<br><span class="good">Already on ${esc(C().name)}: <a href="/_/inscription/${esc(f.there.id)}?chain=${esc(chain)}">see it</a>. You can use that one for free.</span>` : ''}</div>${mv(f, i)}<button class="btn ghost" data-off="${i}">Remove</button></div>`).join('');
+      ${f.there && f.there.chain === chain && f.there.id ? `<br><span class="good">Already on ${esc(C().name)}: <a href="/_/inscription/${esc(f.there.id)}?chain=${esc(chain)}">see it</a>. You can use that one for free.</span>` : ''}</div>${mv(f, i)}<button class="btn ghost" data-off="${i}">Remove</button></div>`).join('')
+      + (files.length > SHOWN ? `<div class="dim" style="margin:8px 0">…and ${(files.length - SHOWN).toLocaleString()} more (${files.length.toLocaleString()} files in all, ${size(files.reduce((t, f) => t + f.bytes.length, 0))}). All of them go in the job, in this order; <b>Download ids</b> on the Jobs page gives every file's id when it's done.</div>` : '');
     const swap = (i, d) => {
       const a = free.indexOf(files[i]), b = a + d;
       if (a < 0 || b < 0 || b >= free.length) return;

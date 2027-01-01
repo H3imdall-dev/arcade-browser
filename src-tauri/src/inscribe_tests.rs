@@ -472,3 +472,52 @@ fn a_priced_mint_pays_the_payee_in_its_last_reveal() {
         assert!(b.plan(&[Want { pay: Some((payee.clone(), 1)), ..mint }], &[5_000_000_000]).is_err());
     }
 }
+
+/// 10,000 small pages in one job: signed in one go, sent 24 at a time as blocks take them, every one inscribed, and each
+/// file's id known from the start (what Download ids gives). One more is refused.
+#[test]
+fn ten_thousand_small_pages_go_out_in_one_job() {
+    let page = |n: usize| Want {
+        name: format!("page-{n:05}.html"),
+        ctype: "text/html;charset=utf-8".into(),
+        body: format!("<!doctype html><html><body><h1>Page {n}</h1><p>{}</p></body></html>", "x".repeat(n % 300)).into_bytes(),
+        kind: "file".into(),
+        ..Default::default()
+    };
+    let wants: Vec<Want> = (1..=ITEMS).map(page).collect();
+    let b = bench("tenk", "doge");
+    let t = std::time::Instant::now();
+    let plan = b.plan(&wants, &[20_000_000_000_000]).unwrap();
+    println!("signed {} files, {} transactions in {:?}", plan.job.items.len(), plan.job.txids.len(), t.elapsed());
+    assert_eq!(plan.job.items.len(), ITEMS);
+    assert!(plan.job.txids.len() <= TXS);
+    let ids: Vec<String> = plan.job.items.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), ITEMS, "every file has its own id");
+    assert_eq!(plan.job.items[41].name, "page-00042.html", "in the order given");
+    b.jobs.start(&b.w, plan, false).unwrap();
+    let net = Fake::new(b.c);
+    let mut now = 2_000;
+    let mut blocks = 0;
+    loop {
+        let j = b.turn(&net, now);
+        if j.state == "confirmed" {
+            break;
+        }
+        assert!(j.why.is_empty(), "{}", j.why);
+        net.block();
+        blocks += 1;
+        now += 60;
+        assert!(blocks < 2_000, "still going after {blocks} blocks: {} of {} in", j.mined, j.txids.len());
+    }
+    let j = b.turn(&net, now);
+    println!("{} transactions in {blocks} blocks, at most {} waiting at once, {:?} in all", j.txids.len(), net.most.lock().unwrap(), t.elapsed());
+    assert_eq!(j.mined, j.txids.len());
+    assert!(*net.most.lock().unwrap() <= ROW);
+    assert_eq!(j.items.iter().map(|i| i.id.clone()).collect::<Vec<_>>(), ids, "the ids are the ones known when it was signed");
+    assert_eq!(net.blocks.lock().unwrap().len(), j.txids.len());
+    // One more is refused, before anything is signed.
+    let mut more = wants;
+    more.push(page(ITEMS + 1));
+    let e = b.plan(&more, &[20_000_000_000_000]).err().unwrap();
+    assert!(e.contains("10000"), "{e}");
+}
