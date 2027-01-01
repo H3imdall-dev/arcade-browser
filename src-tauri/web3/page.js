@@ -117,6 +117,52 @@ function startLanes(root = document) {
     l.addEventListener('touchstart', () => hold(4000), { passive: true });
     l.addEventListener('wheel', () => hold(4000), { passive: true });
     l.addEventListener('focusin', () => hold(6000));
+    // A mouse drags the row sideways, as a finger swipes it, and lets it glide when let go. Only a click that didn't move
+    // opens the card under it. (A finger or pen keeps the browser's own swipe.)
+    l.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      L.drag = { x: e.clientX, at: l.scrollLeft, moved: false, id: e.pointerId, last: [[performance.now(), e.clientX]] };
+      L.glide = 0;
+    });
+    l.addEventListener('pointermove', (e) => {
+      const d = L.drag;
+      if (!d || e.pointerId !== d.id) return;
+      if (!(e.buttons & 1)) { L.drag = null; return; }
+      const dx = e.clientX - d.x;
+      if (!d.moved && Math.abs(dx) < 6) return;
+      if (!d.moved) {
+        d.moved = true;
+        l.classList.add('dragging');
+        try { l.setPointerCapture(e.pointerId); } catch (_) {}
+        if (typeof letGo === 'function') letGo();
+        const sel = getSelection && getSelection();
+        if (sel && !sel.isCollapsed) sel.removeAllRanges();
+      }
+      let x = d.at - dx;
+      if (L.half) { while (x < 0) { x += L.half; d.at += L.half; } while (x >= L.half) { x -= L.half; d.at -= L.half; } }
+      l.scrollLeft = L.pos = x;
+      d.last.push([performance.now(), e.clientX]);
+      if (d.last.length > 6) d.last.shift();
+      hold(4000);
+    });
+    const drop = (e) => {
+      const d = L.drag;
+      if (!d || (e && e.pointerId !== d.id)) return;
+      L.drag = null;
+      l.classList.remove('dragging');
+      if (!d.moved) return;
+      // (The click that ends a drag opens nothing.)
+      L.noClick = performance.now() + 50;
+      const [a, b] = [d.last[0], d.last[d.last.length - 1]];
+      const ms = b[0] - a[0];
+      L.glide = ms > 0 && performance.now() - b[0] < 80 ? Math.max(-4000, Math.min(4000, -(b[1] - a[1]) / ms * 1000)) : 0;
+      hold(4000);
+    };
+    l.addEventListener('pointerup', drop);
+    l.addEventListener('pointercancel', drop);
+    l.addEventListener('lostpointercapture', drop);
+    l.addEventListener('click', (e) => { if (L.noClick && performance.now() < L.noClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+    l.addEventListener('dragstart', (e) => e.preventDefault());
     LANES.add(L);
   });
   if (!startLanes.on) { startLanes.on = true; requestAnimationFrame(tickLanes); }
@@ -131,6 +177,15 @@ function tickLanes(now) {
     L.twice();
     // (Where the user put it, if they did.)
     if (Math.abs(L.l.scrollLeft - L.pos) > 2) L.pos = L.l.scrollLeft;
+    // (Let go of after a mouse drag: it glides on, slowing.)
+    if (L.glide && !L.drag) {
+      L.pos += L.glide * dt;
+      if (L.half) { while (L.pos < 0) L.pos += L.half; while (L.pos >= L.half) L.pos -= L.half; }
+      L.l.scrollLeft = L.pos;
+      L.pos = L.l.scrollLeft;
+      L.glide *= Math.pow(0.04, dt);
+      if (Math.abs(L.glide) < 8) L.glide = 0;
+    }
     if (!still.matches && !L.over && now > L.rest && L.half) {
       L.pos += L.speed * dt;
       if (L.pos >= L.half) L.pos -= L.half;

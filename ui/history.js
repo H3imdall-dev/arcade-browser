@@ -55,7 +55,7 @@ function historyHtml() {
       body += (week ? `<div class="hday">${esc(d.name)}</div>` : '') + d.list.slice(0, left).map(histRow).join('');
       left -= d.list.length;
     }
-    if (open && left < 0) body += `<a class="hmore" data-act="hmore" data-k="${g.key}">Show all ${g.n.toLocaleString()}</a>`;
+    if (open && left < 0) body += `<a class="hmore" data-act="histmore" data-k="${g.key}">Show all ${g.n.toLocaleString()}</a>`;
     return `<div class="hf${open ? ' open' : ''}"><div class="hh"><button data-act="hfold" data-k="${g.key}" aria-expanded="${open}"><span class="tw">▸</span>${week ? '📅' : '📁'} <b>${esc(g.name)}</b> <span class="muted">${esc(g.note)}</span><span class="hn">${g.n.toLocaleString()}</span></button>${q ? '' : `<button class="hx" data-act="hclearf" data-k="${g.key}" title="Clear this folder">✕</button>`}</div>${open ? `<div class="list">${body}</div>` : ''}</div>`;
   }).join('');
   return `<div class="sh"><h2>History</h2></div>
@@ -82,7 +82,7 @@ document.addEventListener('change', (e) => {
 
 const HACTS = {
   hfold(d) { if (!H.open.delete(d.k)) H.open.add(d.k); renderSide(); },
-  hmore(d) { H.more.add(d.k); renderSide(); },
+  histmore(d) { H.more.add(d.k); renderSide(); },
   hdrop(d) { return histKeep((h) => !(h.at === +d.at && h.url === d.u)); },
   async hclearf(d) {
     const g = historyFolders(S.history).find((x) => x.key === d.k);

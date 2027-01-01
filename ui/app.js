@@ -88,11 +88,13 @@ function updateHtml() {
       <button class="btn" data-act="updnow" ${UPD.busy ? 'disabled' : ''}>Update now</button>`;
   else if (u.checked_at && !u.error) line = `<div class="ok">✓ You're on the latest signed release</div>`;
   else line = '';
-  return `<div class="sec"><h4>Updates</h4><div>Arcade Browser <b>${esc(u.version)}</b></div>
+  const looking = UPD.busy && u.state === 'checking';
+  return `<div class="sec"><h4>Updates</h4><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div>Arcade Browser <b>${esc(u.version)}</b></div>
+    <button class="btn" data-act="updcheck" ${looking ? 'disabled' : ''} style="min-width:110px">${looking ? 'Looking…' : 'Check now'}</button></div>
     ${line}
     ${u.error ? `<div class="err">Couldn't look: ${esc(u.error)}</div>` : ''}
     ${UPD.msg ? `<div class="muted">${esc(UPD.msg)}</div>` : ''}
-    <div class="muted">${u.checked_at ? 'Looked ' + ago(u.checked_at) + '. ' : ''}<a data-act="updcheck">${UPD.busy && u.state === 'checking' ? 'Looking…' : 'Check now'}</a></div>
+    ${u.checked_at ? `<div class="muted">Looked ${ago(u.checked_at)}.</div>` : ''}
     ${u.can_auto ? `<label class="muted"><input type="checkbox" id="s_autoup" ${u.auto ? 'checked' : ''}> Update by itself: install new signed releases without asking</label>
       <div class="muted">Off: you're asked before each update is installed. On: it waits until no inscription is going out, then the browser closes and opens again with your tabs.</div>` : ''}
     <div class="muted">Releases come from ${esc(u.repo)} on Arcade Git, read over the mesh. Only a release signed with the browser's release key and newer than this one is used, and each file is checked before it is opened.${window.PHONE ? ' Android shows its own Update screen, and only takes an update signed with the same key as this app.' : ''}</div></div>`;
@@ -1471,10 +1473,10 @@ function payHtml(a) {
         ${Array.isArray(a.kinds) && !a.added ? '<label class="muted"><input type="checkbox" id="s_all"> Spend from every address type (the change goes to the type shown)</label>' : ''}
         <div class="err" id="s_err">${esc(walletView.sendMsg)}</div><button class="btn full" data-act="send">Review and send</button></div>`
     : `<div class="sec"><div class="muted">${a.added ? 'This wallet\'s old kind of key is spent from Arcade.' : 'ARCADE can be sent from 1 January 2027, when its chain starts. ARCADE testnet, in your list too, can be sent now.'}</div></div>`;
-  const split = (a.chain === 'doge' || a.chain === 'dogetest') && a.can_send && !a.added ? btn('split', 'M12 3v7M12 10l-6 6M12 10l6 6M6 16v5M18 16v5', 'Split') : '';
+  const split = a.can_send && !a.added ? btn('split', 'M12 3v7M12 10l-6 6M12 10l6 6M6 16v5M18 16v5', 'Split') : '';
   return `${kindHtml(a)}<div class="paybtns">${btn('send', 'M12 19V5M5 12l7-7 7 7', 'Send')}${btn('receive', 'M12 5v14M5 12l7 7 7-7', 'Receive')}${split}</div>${open}`;
 }
-// Split a coin (Dogecoin): pick one of the wallet's free coins, how many to make (2 to 25), see the fee, then split.
+// Split a coin (every chain the wallet sends on; its own Legacy address's coins): pick one of the wallet's free coins, how many to make (2 to 25), see the fee, then split.
 // Several coins let a game do several things at once (buys, openings) without waiting for change to come back.
 const SPLIT = { chain: null, coins: null, err: '', picks: [], n: 5, plan: null, busy: false };
 function splitHtml(a) {
@@ -1484,7 +1486,7 @@ function splitHtml(a) {
   const rows = SPLIT.coins.map((c) => `<label class="splitrow" style="display:flex;gap:8px;align-items:center;overflow-wrap:anywhere"><input type="checkbox" data-act="sppick" data-coin="${esc(c.coin)}" ${SPLIT.picks.includes(c.coin) ? 'checked' : ''}><span><b>${esc(c.amount)} ${esc(a.unit)}</b> <span class="muted mono">${esc(c.coin.slice(0, 10))}…:${esc(c.coin.split(':')[1])}</span></span></label>`).join('');
   const pl = SPLIT.plan;
   const total = SPLIT.coins.filter((c) => SPLIT.picks.includes(c.coin)).reduce((t, c) => t + c.value, 0);
-  return `<div class="sec"><div class="muted">Tick a coin, or several to join them, and split them into smaller ones, all back to your own address, so games can do several things at once without waiting for change.</div>
+  return `<div class="sec"><div class="muted">Tick a coin, or several to join them, and split them into smaller ones, all back to your own address, so games can do several things at once without waiting for change.${Array.isArray(a.kinds) ? ' (These are the coins of your Legacy address.)' : ''}</div>
     <div style="max-height:180px;overflow:auto;margin:8px 0">${rows}</div>
     <label class="muted" for="sp_n">Into <b id="sp_nv">${SPLIT.n}</b> coins</label>
     <input type="range" id="sp_n" min="2" max="25" step="1" value="${SPLIT.n}" style="width:100%">
@@ -2426,7 +2428,8 @@ function drawSheets() {
     if (sheetKey) { sheetKey = ''; invoke('sheet_hide', { gen: ++sheetN }).catch(() => {}); }
     return;
   }
-  const top = chromeTop(), right = window.innerWidth - (S.side ? SIDE_W : 0);
+  // (Full screen, a game's say: the sheets float at the top right of the whole screen, and it stays full screen.)
+  const top = S.full && !S.reveal ? 0 : chromeTop(), right = window.innerWidth - (S.side && !S.full ? SIDE_W : 0);
   const w = Math.round(Math.max(280, Math.min(SHEET_W, right - 24)));
   el.style.width = w + 'px';
   const h = Math.round(Math.min(el.scrollHeight, window.innerHeight - top - 24));

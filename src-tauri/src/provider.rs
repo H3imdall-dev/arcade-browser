@@ -598,7 +598,7 @@ fn run(st: &Arc<AppState>, app: &AppHandle, label: &str, c: &Caller, method: &st
             granted(st, c, w.key)?;
             let (coins, checked) = st.wallet.split_coins(&st.mesh, w.key)?;
             let list: Vec<Value> = coins.iter().map(|u| json!({"coin": format!("{}:{}", u.outpoint.txid.to_hex(), u.outpoint.vout), "value": u.value, "amount": wallet::fmt_amount(u.value)})).collect();
-            Ok(json!({"address": st.wallet.address(w.key)?, "coins": list, "checked": checked, "most": wallet::SPLIT_MOST, "least": wallet::SPLIT_LEAST,
+            Ok(json!({"address": st.wallet.address(w.key)?, "coins": list, "checked": checked, "most": wallet::SPLIT_MOST, "least": wallet::split_least(w.key),
                       "inputs_most": wallet::SPLIT_INPUTS_MOST}))
         }
         // Splits one of them, or several joined (`coins`), into n (2 to 25), back to the same address: on a sheet first,

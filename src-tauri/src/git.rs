@@ -136,9 +136,56 @@ pub fn blob(src: &dyn Source, id: &str) -> Result<Bytes, String> {
         return Ok(b);
     }
     match src.read(&format!("/r/git/blob/{id}"), &json!({}))? {
-        (200, b) => Ok(keep(id, b)),
+        (200, b) => match parts_of(&b) {
+            Some(note) => Ok(keep(id, join_parts(src, &note)?)),
+            None => Ok(keep(id, b)),
+        },
         _ => Err("no arcade linked to this browser has that file now".into()),
     }
+}
+
+/// A big blob goes up in parts, one block each, under a small note: `{"arcade":"file","size","sha256","parts":[[blob
+/// id, length],..]}` (Arcade V1 scripts/file-publish.py). Until every part is in, an arcade may hand over the note
+/// instead of the blob. What the note says, when `b` is one.
+fn parts_of(b: &[u8]) -> Option<(u64, String, Vec<(String, u64)>)> {
+    if b.len() > 1 << 20 || !b.starts_with(b"{") {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(b).ok()?;
+    if v["arcade"] != "file" {
+        return None;
+    }
+    let parts = v["parts"].as_array()?.iter().map(|p| Some((p[0].as_str()?.to_string(), p[1].as_u64()?))).collect::<Option<Vec<_>>>()?;
+    Some((v["size"].as_u64()?, v["sha256"].as_str()?.to_lowercase(), parts))
+}
+
+pub const LANDING: &str = "this release is still being written to the chain: try again in a few minutes";
+
+/// The blob a parts note stands for: its parts fetched and joined, and checked against the note's size and SHA-256.
+/// A part no arcade has yet means it is still being written.
+fn join_parts(src: &dyn Source, (size, sha, parts): &(u64, String, Vec<(String, u64)>)) -> Result<Vec<u8>, String> {
+    use sha2::Digest as _;
+    if parts.is_empty() || parts.iter().map(|p| p.1).sum::<u64>() != *size || *size > 512 << 20 {
+        return Err(BAD.into());
+    }
+    let mut out = Vec::with_capacity(*size as usize);
+    for (id, n) in parts {
+        if id.is_empty() || id.len() > 100 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err(BAD.into());
+        }
+        let b = match src.read(&format!("/r/git/blob/{id}"), &json!({})) {
+            Ok((200, b)) if parts_of(&b).is_none() => b,
+            _ => return Err(LANDING.into()),
+        };
+        if b.len() as u64 != *n {
+            return Err(LANDING.into());
+        }
+        out.extend_from_slice(&b);
+    }
+    if hex::encode(sha2::Sha256::digest(&out)) != *sha {
+        return Err(format!("{BAD}: a file doesn't match its hash"));
+    }
+    Ok(out)
 }
 
 /// Fetches those of `ids` not kept yet, many at once; `left` hears how many are still to come. Those fetched are handed
@@ -161,6 +208,10 @@ fn gather(src: &dyn Source, ids: impl IntoIterator<Item = String>, left: &dyn Fn
         let before = have.len();
         for (id, b) in now.iter().zip(src.small(&now)?) {
             if let Some(b) = b {
+                let b = match parts_of(&b) {
+                    Some(note) => join_parts(src, &note)?,
+                    None => b,
+                };
                 have.insert(id.clone(), keep(id, b));
             }
         }
@@ -717,6 +768,39 @@ pub mod tests {
         assert!(patch(b"hello worl", &d).is_none(), "another base");
         assert!(patch(b"hello world", &[11, 14, 0x91, 200, 6]).is_none(), "past the end");
         assert!(patch(b"hello world", &d[..9]).is_none(), "cut short");
+    }
+
+    /// An arcade that has only some parts of a big blob, as while a release is still landing.
+    struct Parts(HashMap<String, Vec<u8>>);
+    impl Source for Parts {
+        fn read(&self, path: &str, _: &Value) -> Result<(u16, Vec<u8>), String> {
+            let id = path.rsplit('/').next().unwrap_or("");
+            Ok(self.0.get(id).map(|b| (200, b.clone())).unwrap_or((404, Vec::new())))
+        }
+        fn small(&self, ids: &[String]) -> Result<Vec<Option<Vec<u8>>>, String> {
+            Ok(ids.iter().map(|i| self.0.get(i).cloned()).collect())
+        }
+    }
+
+    #[test]
+    fn a_big_blob_in_parts_is_joined_or_said_to_be_landing() {
+        use sha2::Digest as _;
+        let (a, b) = (vec![7u8; 3000], vec![9u8; 1234]);
+        let whole = [a.clone(), b.clone()].concat();
+        let note = |sha: &str| json!({"arcade": "file", "name": "p.pack", "size": whole.len(), "sha256": sha, "parts": [["aa11", a.len()], ["bb22", b.len()]]}).to_string().into_bytes();
+        let sha = hex::encode(sha2::Sha256::digest(&whole));
+        let mut m = HashMap::from([("partsnoteone".to_string(), note(&sha)), ("aa11".to_string(), a.clone())]);
+        // One part not in yet: it says so, instead of "damaged".
+        assert_eq!(blob(&Parts(m.clone()), "partsnoteone").unwrap_err(), LANDING);
+        assert_eq!(gather(&Parts(m.clone()), ["partsnoteone".to_string()], &|_| {}).unwrap_err(), LANDING);
+        // All in: joined, and checked.
+        m.insert("bb22".into(), b.clone());
+        assert_eq!(*blob(&Parts(m.clone()), "partsnoteone").unwrap(), whole);
+        m.insert("partsnotetwo".into(), note(&"00".repeat(32)));
+        assert!(blob(&Parts(m.clone()), "partsnotetwo").unwrap_err().contains("hash"));
+        // A blob that merely looks like JSON is itself.
+        m.insert("partsjsonblob".into(), b"{\"git\":\"manifest\"}".to_vec());
+        assert_eq!(*blob(&Parts(m), "partsjsonblob").unwrap(), b"{\"git\":\"manifest\"}".to_vec());
     }
 
     #[test]

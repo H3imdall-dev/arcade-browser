@@ -165,3 +165,6 @@ body.keys #toast{bottom:16px}
 #newer[hidden]{display:none}
 /* The wallet's ✕ has a strip of its own above the scrolling panel: it never sits over a chain row's balance. */
 aside#side:not(.ask) #sidebody{margin-top:64px;border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+/* A wallet request over a full-screen page (phone.js fullAsk): only the request, at the top */
+body.fullask #frame,body.fullask #page,body.fullask #dev,body.fullask #dock,body.fullask #switcher,body.fullask #menu,body.fullask #chains,body.fullask #held,body.fullask #suggest,body.fullask #findbar{visibility:hidden!important}
+body.fullask aside#side.ask{top:0!important;bottom:auto;border-radius:0 0 min(24px,var(--round)) min(24px,var(--round));animation:rise .18s ease-out;padding-top:env(safe-area-inset-top)}

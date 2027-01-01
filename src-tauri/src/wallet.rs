@@ -1152,9 +1152,18 @@ pub const SPLIT_LEAST: u64 = 100_000_000;
 /// The most coins one split joins.
 pub const SPLIT_INPUTS_MOST: usize = 20;
 
-/// Splitting is on Dogecoin only for now.
+/// Splitting is on every chain the wallet sends coins on, ARCADE too (the coins of its own Legacy address).
 fn split_chain(key: &str) -> Result<(), String> {
-    if matches!(key, "doge" | "dogetest") { Ok(()) } else { Err("coins can be split on Dogecoin only for now".into()) }
+    if chain(key).and_then(tx_params).is_some() { Ok(()) } else { Err("coins can't be split on this chain".into()) }
+}
+
+/// The least each split coin may be on `key`: 1 DOGE on Dogecoin (as before), else ten times the chain's dust, so no
+/// coin is too small to spend.
+pub fn split_least(key: &str) -> u64 {
+    match key {
+        "doge" | "dogetest" => SPLIT_LEAST,
+        _ => chain(key).and_then(tx_params).map(|p| crate::inscribe::dust(p) * 10).unwrap_or(SPLIT_LEAST),
+    }
 }
 
 /// A split of `k` coins worth `value` into `n` at `per_kb`: its network fee (`k` P2PKH inputs, `n` P2PKH outputs, under
@@ -1174,8 +1183,9 @@ pub fn split_tx(p: &ChainParams, ins: &[Utxo], n: u64, per_kb: u64, key: &Secret
     }
     let value: u64 = ins.iter().map(|u| u.value).sum();
     let (fee, each) = split_sums(p, value, ins.len() as u64, n, per_kb);
-    if each < SPLIT_LEAST {
-        return Err(format!("each coin would be {} {{unit}}: split into fewer, or add coins, so each is at least {}", fmt_amount(each), fmt_amount(SPLIT_LEAST)));
+    let least = split_least(p.key);
+    if each < least {
+        return Err(format!("each coin would be {} {{unit}}: split into fewer, or add coins, so each is at least {}", fmt_amount(each), fmt_amount(least)));
     }
     let outs: Vec<TxOutSpec> = (0..n).map(|i| TxOutSpec { value: if i + 1 == n { value - fee - each * (n - 1) } else { each }, script: own.to_vec() }).collect();
     let tx = arcade_wallet::tx::sign_p2pkh(p, ins, &outs, key, time);
@@ -1399,7 +1409,9 @@ mod tests {
         assert_eq!(split_sums(p, 10_000_000_000, 5, 25, 1_000_000).0, 2_000_000);
         // A coin that can't pay the fee: nothing each.
         assert_eq!(split_sums(p, 1_000, 1, 5, 1_000_000).1, 0);
-        assert!(split_chain("doge").is_ok() && split_chain("dogetest").is_ok() && split_chain("pep").is_err() && split_chain("btc").is_err());
+        assert!(split_chain("doge").is_ok() && split_chain("dogetest").is_ok() && split_chain("pep").is_ok() && split_chain("btc").is_ok() && split_chain("ltc").is_ok());
+        assert!(split_chain("arc").is_ok() && split_chain("arctest").is_ok() && split_chain("nope").is_err());
+        assert_eq!((split_least("doge"), split_least("btc"), split_least("ltc"), split_least("pep")), (100_000_000, 5_460, 54_600, 10_000_000));
     }
 
     /// A dry run of the split as the wallet signs it: one coin, and three joined; every input checks, the values add up,

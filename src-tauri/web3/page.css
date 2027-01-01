@@ -314,3 +314,5 @@ p,li,td,th,h1,h2,h3,dd,dt,.sub,.error,.err,.loading{overflow-wrap:anywhere}
 /* The chain carousels: nothing in them is selected or dragged (a held card picks the home chain), nor anywhere while held */
 .lane.chains,.lane.chains *,.chainpick,.chainpick *,html.holdingchain body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .lane.chains img,.chainpick img,[data-pick],[data-pick] img{-webkit-user-drag:none}
+/* A mouse drags a lane sideways (page.js startLanes) */
+@media (pointer:fine){.lane{cursor:grab}}.lane.dragging,.lane.dragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}.lane.dragging a{pointer-events:none}

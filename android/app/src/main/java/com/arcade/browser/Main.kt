@@ -224,6 +224,18 @@ class Main : Activity() {
                     over = a.getBoolean("on")
                     ok()
                 }
+                // While a page is full screen: the frame over it (on) for a wallet request, gone again (off) once answered.
+                "phone_fullask" -> {
+                    val on = a.getBoolean("on") && fullView != null
+                    fullAsk = on
+                    chrome?.let {
+                        if (on) {
+                            it.visibility = View.VISIBLE
+                            it.bringToFront()
+                        } else if (fullView != null) it.visibility = View.GONE
+                    }
+                    ok(on)
+                }
                 "phone_bars" -> {
                     root.setBackgroundColor(Color.parseColor(a.getString("color")))
                     WindowInsetsControllerCompat(window, root).apply {
@@ -470,7 +482,12 @@ class Main : Activity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         ViewCompat.requestApplyInsets(root)
+        fullAsk = false
+        tell("phone-full", if (v == null) "false" else "true")
     }
+
+    /** A wallet request while a page is full screen: the frame (see-through) comes back over it, showing only the request. */
+    private var fullAsk = false
 
     fun print(v: WebView) {
         val name = v.title?.ifEmpty { null } ?: "page"
@@ -537,6 +554,6 @@ class Main : Activity() {
         /** The code of Android's camera question (onPermissionRequest). */
         const val CAMERA_ASK = 7
         /** The window's own commands; all others are the engine's. */
-        val OWN = setOf("phone_ready", "phone_over", "phone_bars", "phone_secret", "phone_shot", "phone_copy", "phone_share", "phone_downloads", "phone_picture", "phone_battery", "phone_bio", "phone_bio_off", "phone_bio_set", "phone_bio_unlock", "default_browser", "layout", "tab_new", "tab_go", "tab_show", "tab_close", "tab_do", "tab_zoom", "tab_find", "open_file", "open_test_page", "phone_js", "phone_logs", "phone_dev", "phone_install")
+        val OWN = setOf("phone_ready", "phone_over", "phone_fullask", "phone_bars", "phone_secret", "phone_shot", "phone_copy", "phone_share", "phone_downloads", "phone_picture", "phone_battery", "phone_bio", "phone_bio_off", "phone_bio_set", "phone_bio_unlock", "default_browser", "layout", "tab_new", "tab_go", "tab_show", "tab_close", "tab_do", "tab_zoom", "tab_find", "open_file", "open_test_page", "phone_js", "phone_logs", "phone_dev", "phone_install")
     }
 }

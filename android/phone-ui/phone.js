@@ -13,7 +13,7 @@ const ICON = {
   text: '<path d="M4 7V5h11v2M9.500 5v14M15 13v-1.500h6V13M18 11.500V19"/>', desk: '<rect x="3" y="5" width="18" height="11" rx="1.500"/><path d="M9 20h6"/>', save: '<path d="M6 3h9l4 4v14H6zM9 13h7M9 17h7"/>', file: '<path d="M4 6h6l2 2h8v11H4z"/>', print: '<path d="M7 8V4h10v4M7 17H4V8h16v9h-3M7 14h10v6H7z"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.800v.1"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', image: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/>',
 };
 const ic = (k) => `<svg class="i" viewBox="0 0 24 24">${ICON[k]}</svg>`;
-for (const [id, k] of [['back', 'back'], ['fwd', 'fwd'], ['menubtn', 'more'], ['netbtn', 'globe'], ['sideclose', 'x'], ['urlclear', 'x'], ['findprev', 'up'], ['findnext', 'down'], ['findclose', 'x']]) $(id).innerHTML = ic(k);
+for (const [id, k] of [['back', 'back'], ['fwd', 'fwd'], ['menubtn', 'more'], ['netbtn', 'globe'], ['sideclose', 'x'], ['urlclear', 'x'], ['urlcopy', 'copy'], ['findprev', 'up'], ['findnext', 'down'], ['findclose', 'x']]) $(id).innerHTML = ic(k);
 $('home').innerHTML = '<img src="logo.png" alt="">';
 document.querySelectorAll('i[data-i]').forEach((i) => { i.innerHTML = ic(i.dataset.i); });
 
@@ -25,6 +25,7 @@ layout = function () {
   const only = !S.side && S.approvals.length > 0;
   $('side').hidden = !S.side && !only;
   $('side').classList.toggle('ask', only);
+  fullAsk(only);
   $('page').style.top = top + 'px';
   const t = cur();
   $('start').hidden = !(t && !t.label && !t.url);
@@ -33,6 +34,14 @@ layout = function () {
   if (!typing && key !== lastLayout) { lastLayout = key; invoke('layout', { top, bottom }).catch(() => {}); }
   covers();
 };
+// A page full screen (a game's own button): a wallet request shows over the top of it, and the page stays full screen.
+let phoneFull = false, wasFullAsk = false;
+function fullAsk(only) {
+  const on = phoneFull && !!only;
+  document.body.classList.toggle('fullask', on);
+  if (on !== wasFullAsk) { wasFullAsk = on; invoke('phone_fullask', { on }).catch(() => {}); }
+}
+window.__TAURI__.event.listen('phone-full', ({ payload }) => { phoneFull = !!payload; wasFullAsk = false; layout(); });
 /** Whether something of the frame's is open over the page (then every touch is the frame's). */
 let wasOver = null, wasSecret = null;
 function covers() {
@@ -105,7 +114,7 @@ $('url').onfocus = () => {
   const t = cur();
   $('url').value = barText(t);
   w3pre();
-  $('urlclear').hidden = !$('url').value;
+  $('urlclear').hidden = $('urlcopy').hidden = !$('url').value;
   setTimeout(() => $('url').select(), 30);
   render();
 };
@@ -113,13 +122,20 @@ $('url').addEventListener('blur', () => setTimeout(() => {
   if (document.activeElement === $('url')) return;
   typing = false;
   document.body.classList.remove('typing');
-  $('urlclear').hidden = true;
+  $('urlclear').hidden = $('urlcopy').hidden = true;
   render();
 }, 120));
-$('url').addEventListener('input', () => { $('urlclear').hidden = !$('url').value; });
+$('url').addEventListener('input', () => { $('urlclear').hidden = $('urlcopy').hidden = !$('url').value; });
 // (A press on these must not take the keyboard from the address.)
-for (const id of ['urlclear', 'typing', 'suggest']) $(id).addEventListener('mousedown', (e) => e.preventDefault());
-$('urlclear').onclick = () => { $('url').value = ''; $('urlclear').hidden = true; $('url').focus(); };
+for (const id of ['urlclear', 'urlcopy', 'typing', 'suggest']) $(id).addEventListener('mousedown', (e) => e.preventDefault());
+$('urlclear').onclick = () => { $('url').value = ''; $('urlclear').hidden = $('urlcopy').hidden = true; $('url').focus(); };
+// (A long press on the address gives Android's own menu with no Copy: the selection is gone by then. This always copies
+// what the bar shows, doge/heimdall.doge for a name, the whole link for a website.)
+$('urlcopy').onclick = () => {
+  const words = $('url').value.trim();
+  if (!words) return;
+  navigator.clipboard.writeText(words).then(() => toast('Copied: ' + words.slice(0, 60)), () => toast("Couldn't copy"));
+};
 $('page').addEventListener('pointerdown', (e) => { if (typing && e.target !== $('startq')) $('url').blur(); });
 
 // ---------------------------------------------------------------- drawers

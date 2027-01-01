@@ -2401,7 +2401,7 @@ async fn wallet_send(app: AppHandle, webview: Webview, chain: String, to: String
     .map_err(|e| e.to_string())?
 }
 
-/// The coins of the wallet's own Dogecoin address that may be split (in a block, holding nothing), biggest first.
+/// The coins of the wallet's own address on `chain` that may be split (in a block, holding nothing), biggest first.
 #[tauri::command]
 async fn wallet_split_coins(app: AppHandle, webview: Webview, chain: String) -> Result<Value, String> {
     chrome_only(&webview)?;
@@ -2409,7 +2409,7 @@ async fn wallet_split_coins(app: AppHandle, webview: Webview, chain: String) -> 
     tauri::async_runtime::spawn_blocking(move || {
         let (coins, checked) = s.wallet.split_coins(&s.mesh, &chain)?;
         let list: Vec<Value> = coins.iter().map(|u| json!({"coin": format!("{}:{}", u.outpoint.txid.to_hex(), u.outpoint.vout), "value": u.value, "amount": wallet::fmt_amount(u.value)})).collect();
-        Ok(json!({"coins": list, "checked": checked, "most": wallet::SPLIT_MOST, "least": wallet::SPLIT_LEAST, "inputs_most": wallet::SPLIT_INPUTS_MOST}))
+        Ok(json!({"coins": list, "checked": checked, "most": wallet::SPLIT_MOST, "least": wallet::split_least(&chain), "inputs_most": wallet::SPLIT_INPUTS_MOST}))
     })
     .await
     .map_err(|e| e.to_string())?
