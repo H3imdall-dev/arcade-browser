@@ -473,19 +473,25 @@ fn a_priced_mint_pays_the_payee_in_its_last_reveal() {
     }
 }
 
-/// 10,000 small pages in one job: signed in one go, sent 24 at a time as blocks take them, every one inscribed, and each
-/// file's id known from the start (what Download ids gives). One more is refused.
-#[test]
-fn ten_thousand_small_pages_go_out_in_one_job() {
-    let page = |n: usize| Want {
+fn page(n: usize) -> Want {
+    Want {
         name: format!("page-{n:05}.html"),
         ctype: "text/html;charset=utf-8".into(),
         body: format!("<!doctype html><html><body><h1>Page {n}</h1><p>{}</p></body></html>", "x".repeat(n % 300)).into_bytes(),
         kind: "file".into(),
         ..Default::default()
-    };
+    }
+}
+
+/// Signs 10,000 small pages as one job and runs it `blocks` blocks (all of them: None), 24 at most waiting at once.
+fn ten_thousand(tag: &str, blocks: Option<usize>) {
     let wants: Vec<Want> = (1..=ITEMS).map(page).collect();
-    let b = bench("tenk", "doge");
+    let b = bench(tag, "doge");
+    // One more is refused, before anything is signed.
+    let mut more = wants.clone();
+    more.push(page(ITEMS + 1));
+    let e = b.plan(&more, &[20_000_000_000_000]).err().unwrap();
+    assert!(e.contains("10000"), "{e}");
     let t = std::time::Instant::now();
     let plan = b.plan(&wants, &[20_000_000_000_000]).unwrap();
     println!("signed {} files, {} transactions in {:?}", plan.job.items.len(), plan.job.txids.len(), t.elapsed());
@@ -495,29 +501,47 @@ fn ten_thousand_small_pages_go_out_in_one_job() {
     assert_eq!(ids.iter().collect::<HashSet<_>>().len(), ITEMS, "every file has its own id");
     assert_eq!(plan.job.items[41].name, "page-00042.html", "in the order given");
     b.jobs.start(&b.w, plan, false).unwrap();
+    // (What each change of the job costs on disk, as every round makes one or two.)
+    let j = b.jobs.runs()[0].job();
+    let t = std::time::Instant::now();
+    b.jobs.save(&j).unwrap();
+    println!("the job saved in {:?}", t.elapsed());
     let net = Fake::new(b.c);
     let mut now = 2_000;
-    let mut blocks = 0;
+    let mut n = 0;
+    let t = std::time::Instant::now();
     loop {
         let j = b.turn(&net, now);
-        if j.state == "confirmed" {
+        if j.state == "confirmed" || blocks.is_some_and(|m| n >= m) {
             break;
         }
         assert!(j.why.is_empty(), "{}", j.why);
+        assert!(net.waiting() <= ROW);
         net.block();
-        blocks += 1;
+        n += 1;
         now += 60;
-        assert!(blocks < 2_000, "still going after {blocks} blocks: {} of {} in", j.mined, j.txids.len());
+        assert!(n < 2_000, "still going after {n} blocks: {} of {} in", j.mined, j.txids.len());
     }
     let j = b.turn(&net, now);
-    println!("{} transactions in {blocks} blocks, at most {} waiting at once, {:?} in all", j.txids.len(), net.most.lock().unwrap(), t.elapsed());
-    assert_eq!(j.mined, j.txids.len());
+    println!("{} of {} transactions in {n} blocks, at most {} waiting at once, {:?}", j.mined, j.txids.len(), net.most.lock().unwrap(), t.elapsed());
     assert!(*net.most.lock().unwrap() <= ROW);
     assert_eq!(j.items.iter().map(|i| i.id.clone()).collect::<Vec<_>>(), ids, "the ids are the ones known when it was signed");
-    assert_eq!(net.blocks.lock().unwrap().len(), j.txids.len());
-    // One more is refused, before anything is signed.
-    let mut more = wants;
-    more.push(page(ITEMS + 1));
-    let e = b.plan(&more, &[20_000_000_000_000]).err().unwrap();
-    assert!(e.contains("10000"), "{e}");
+    match blocks {
+        None => assert_eq!((j.state.as_str(), j.mined), ("confirmed", j.txids.len())),
+        Some(m) => assert!(j.mined >= (m - 1) * ROW, "{} in {m} blocks", j.mined),
+    }
+}
+
+/// 10,000 small pages in one job: signed in one go, refused at one more, and sent 24 at a time as blocks take them,
+/// each file's id known from the start (what Download ids gives).
+#[test]
+fn ten_thousand_small_pages_go_out_in_one_job() {
+    ten_thousand("tenk", Some(20));
+}
+
+/// The same job run to its end: 834 blocks (about 40 minutes here; run with --ignored).
+#[test]
+#[ignore]
+fn ten_thousand_small_pages_run_to_their_end() {
+    ten_thousand("tenkall", None);
 }

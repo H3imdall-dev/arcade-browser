@@ -775,6 +775,13 @@ impl Jobs {
         Ok(j)
     }
 
+    /// Changes a job in memory only: the round writes it down once when it ends (a big job is megabytes on disk).
+    fn change_here(&self, r: &Run, f: impl FnOnce(&mut Job)) -> Job {
+        let mut g = r.job.lock().unwrap();
+        f(&mut g);
+        g.clone()
+    }
+
     /// One turn of a job: sees what blocks took, then sends what may go.
     fn turn(&self, r: &Run, net: &dyn Net, w: &Wallet, now: u64) -> Result<(), String> {
         let _t = r.turn.lock().unwrap();
@@ -818,7 +825,28 @@ impl Jobs {
         if j.state == "refused" || now < j.retry_at {
             return Ok(());
         }
-        let (began, mut left) = (j.offered, None);
+        let began = j.offered;
+        // Written down before any goes: as many as this round may send count as out, whatever happens now, until an
+        // arcade clearly refuses one (those not sent in the end go again after STALL, as any unseen). Each send is
+        // then kept in memory, and the job written down once when the round ends: not twice a piece, which for a
+        // job of 10,000 files was seconds a round.
+        let most = (raws.len() - began).min(ROW.max(j.row).saturating_sub(began - j.mined)).min(ROW);
+        // (Nothing may go: waiting for a block. Nothing is written down either.)
+        if most == 0 {
+            return Ok(());
+        }
+        let mut d = j.clone();
+        d.offered = began + most;
+        self.save(&d)?;
+        let round = self.send_round(r, net, w, now, &raws, began, j);
+        self.save(&r.job())?;
+        round
+    }
+
+    /// What a round sends (Jobs::turn), its changes kept in memory.
+    #[allow(clippy::too_many_arguments)]
+    fn send_round(&self, r: &Run, net: &dyn Net, w: &Wallet, now: u64, raws: &[Vec<u8>], began: usize, mut j: Job) -> Result<(), String> {
+        let mut left = None;
         while j.offered < raws.len() && j.offered - j.mined < ROW.max(j.row) && !r.stop.load(SeqCst) {
             let n = j.offered;
             // (Not more at a time than an arcade takes from one browser.)
@@ -869,8 +897,7 @@ impl Jobs {
                     break;
                 }
             }
-            // Written down before it goes: whatever happens now, it counts as out until an arcade clearly refused it.
-            j = self.change(r, |j| j.offered = n + 1)?;
+            j = self.change_here(r, |j| j.offered = n + 1);
             // (A small job goes to several arcades at once; so does every commit, which must be out first.)
             let wide = raws.len() <= 6 || n == 0;
             let mut s = net.send(&j.chain, &raws[n], wide);
@@ -879,7 +906,7 @@ impl Jobs {
                 self.again(&j, &raws, net, n);
                 s = net.send(&j.chain, &raws[n], true);
             }
-            j = self.change(r, |j| match &s {
+            j = self.change_here(r, |j| match &s {
                 Sent::Taken => {
                     j.tries = 0;
                     j.retry_at = 0;
@@ -911,7 +938,7 @@ impl Jobs {
                     j.tries += 1;
                     j.retry_at = now + (15u64 << j.tries.min(6)).min(STALL);
                 }
-            })?;
+            });
             if s != Sent::Taken {
                 if j.state == "failed" {
                     self.hold(w);
