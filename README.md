@@ -10,7 +10,8 @@ ARCADE and more, read through the Arcade mesh, with your wallet built in.
   every Arcade chain. You don't download a chain. The browser asks arcades on the mesh and checks what they send.
 - **A wallet** on every chain from one set of 12 words, the same words and addresses as Arcade V1.
 - **Your @name** on ARCADE: your identity on the mesh, your profile, followers and private messages.
-- **Inscribe** files, names, tokens, dunes, websites and collections straight from the wallet.
+- **Inscribe** files, names, tokens, dunes, websites and collections straight from the wallet: up to 10,000 files in
+  one job, sent as blocks take them, with every file's id in one download (Jobs › Download ids) when it's done.
 - **Games on chain:** they can ask your wallet to pay, sign, mint, trade and save. Each request is shown to you in full
   first, and nothing happens until you press the button.
 
@@ -199,10 +200,11 @@ Click **Wallet** (your @name once you have one) on the toolbar.
 
 - **Chains:** each with its address and balance. ↻ checks one now; **Refresh** checks them all. Balances are checked
   again every few minutes (Settings › Wallet), even while the wallet is locked, by address only.
-- **A chain's page:** your balance (and anything waiting to confirm), **Send**, **Receive** (address and QR) and, on
-  Dogecoin, **Split**. Below are your NFTs, tokens, dunes, names, Dogemaps and history.
-- **Split (Dogecoin):** tick one coin, or several on the same address to join them, then split them into 2 to 25 even
-  coins, all back to your own address. Games use this so you can do several things at once (buy, open, mint) without
+- **A chain's page:** your balance (and anything waiting to confirm), **Send**, **Receive** (address and QR) and
+  **Split**. Below are your NFTs, tokens, dunes, names, Dogemaps and history.
+- **Split (every chain you can send on):** tick one coin of your own (Legacy) address, or several to join them, then
+  split them into 2 to 25 even coins, all back to your own address. Each coin is at least 1 DOGE on Dogecoin, and at
+  least ten times the chain's dust elsewhere. Games use this so you can do several things at once (buy, open, mint) without
   waiting for change to come back. Coins holding an inscription, token or dune are never offered.
 - **Profile, Followers, Messages:** your public card (name, about, link, picture, and the addresses people can pay,
   each signed by its own key), who you follow, and private messages sealed on your device so only the people they're
